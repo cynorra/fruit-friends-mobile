@@ -1,0 +1,466 @@
+
+class_name UiKit
+extends RefCounted
+
+const LANG_NAMES: = {"en": "English", "az": "Azərbaycan", "tr": "Türkçe", "ru": "Русский", 
+	"es": "Español", "pt": "Português", "de": "Deutsch", "fr": "Français"}
+const LOCALES: = ["en", "az", "tr", "ru", "es", "pt", "de", "fr"]
+
+
+static func label(size: int, color: Color, outline: = Color.BLACK, outline_size: = 0) -> Label:
+	var l: = Label.new()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if outline_size > 0:
+		l.add_theme_color_override("font_outline_color", outline)
+		l.add_theme_constant_override("outline_size", outline_size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+static func tex_button(tex: Texture2D, size: Vector2, cb: Callable) -> TextureButton:
+	var b: = TextureButton.new()
+	b.texture_normal = tex
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	b.custom_minimum_size = size
+	b.size = size
+	b.pivot_offset = size / 2.0
+	b.button_down.connect( func(): b.create_tween().tween_property(b, "scale", Vector2(0.88, 0.88), 0.06))
+	b.button_up.connect( func(): b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK))
+	b.pressed.connect( func():
+		Sfx.play("click")
+		cb.call())
+	return b
+
+
+static func badge(parent: Control, text: String, color: = Color("#ff3150")) -> Label:
+	var l: = label(24, Color.WHITE, Color("#1b2f42"), 6)
+	var sb: = StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(18)
+	sb.border_color = Color.WHITE
+	sb.set_border_width_all(3)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	l.add_theme_stylebox_override("normal", sb)
+	l.text = text
+	l.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	l.offset_left = -44
+	l.offset_right = 4
+	l.offset_top = -4
+	l.offset_bottom = 34
+	parent.add_child(l)
+	return l
+
+
+static func popup_frame(parent: Control, title: String, box_size: = Vector2(560, 640)) -> Control:
+
+	var layer: = Control.new()
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(layer)
+	var dim: = ColorRect.new()
+	dim.color = Color(0.1, 0.03, 0.12, 0.5)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var center: = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var box: = Control.new()
+	box.custom_minimum_size = box_size
+	box.pivot_offset = box_size / 2.0
+	center.add_child(box)
+	var panel: = NinePatchRect.new()
+	panel.texture = Art.PANEL
+	for m in ["patch_margin_left", "patch_margin_right", "patch_margin_top", "patch_margin_bottom"]:
+		panel.set(m, 60)
+	panel.position = Vector2(0, 70)
+	panel.size = box_size - Vector2(0, 70)
+	box.add_child(panel)
+	var rib: = TextureRect.new()
+	rib.texture = Art.RIBBON
+	rib.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rib.position = Vector2(-10, 20)
+	rib.size = Vector2(box_size.x + 20, 151)
+	box.add_child(rib)
+	var t: = label(50, Color.WHITE, Color("#173a5c"), 14)
+	t.text = title
+	t.position = Vector2(-10, 20)
+	t.size = Vector2(box_size.x + 20, 125)
+	t.name = "Title"
+	box.add_child(t)
+	box.scale = Vector2(0.6, 0.6)
+	box.create_tween().tween_property(box, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	layer.set_meta("box", box)
+	return layer
+
+
+static func open_settings(parent: Control, on_change: = Callable()) -> void :
+	var layer: = popup_frame(parent, tr_("SETTINGS"), Vector2(560, 700))
+	var box: Control = layer.get_meta("box")
+	var rows: = [["music", Art.BTN_MUSIC, "MUSIC"], ["sound", Art.BTN_SOUND, "SOUND"], ["vibration", Art.BTN_VIBRATE, "VIBRATION"]]
+	var y: = 190.0
+	for r in rows:
+		var key: String = r[0]
+		var lab: = label(34, Color("#2f4858"))
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lab.position = Vector2(190, y)
+		lab.size = Vector2(320, 100)
+		box.add_child(lab)
+		var holder: = {}
+		var refresh: = func():
+			var on: bool = Sfx.get(key + "_on")
+			holder["btn"].modulate = Color.WHITE if on else Color(0.55, 0.55, 0.6, 0.8)
+			lab.text = tr_(r[2]) + ("" if on else "  ✕")
+		var btn: = tex_button(r[1], Vector2(100, 100), func():
+			Sfx.set_setting(key, not Sfx.get(key + "_on"))
+			refresh.call())
+		holder["btn"] = btn
+		btn.position = Vector2(70, y)
+		box.add_child(btn)
+		refresh.call()
+		y += 115
+	var lang_lab: = label(34, Color("#2f4858"))
+	lang_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lang_lab.position = Vector2(190, y)
+	lang_lab.size = Vector2(320, 100)
+	box.add_child(lang_lab)
+	var lang_refresh: = func():
+		lang_lab.text = LANG_NAMES.get(TranslationServer.get_locale().substr(0, 2), "English")
+		(box.get_node("Title") as Label).text = tr_("SETTINGS")
+	var lb: = tex_button(Art.BTN_LANG, Vector2(100, 100), func():
+		var cur: = TranslationServer.get_locale().substr(0, 2)
+		Sfx.set_setting("locale", LOCALES[(LOCALES.find(cur) + 1) % LOCALES.size()])
+		lang_refresh.call()
+		if on_change.is_valid():
+			on_change.call())
+	lb.position = Vector2(70, y)
+	box.add_child(lb)
+	lang_refresh.call()
+	var close: = tex_button(Art.BTN_CLOSE, Vector2(100, 100), func(): layer.queue_free())
+	close.position = Vector2(230, 640)
+	box.add_child(close)
+
+
+static func tr_(key: String) -> String:
+	return TranslationServer.translate(key)
+
+
+static func fake_rewarded_ad(parent: Control, on_done: Callable) -> void :
+
+	var layer: = popup_frame(parent, tr_("FREE"), Vector2(520, 460))
+	var box: Control = layer.get_meta("box")
+	var l: = label(30, Color("#2f4858"))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = tr_("AD_PLACEHOLDER")
+	l.position = Vector2(40, 180)
+	l.size = Vector2(440, 160)
+	box.add_child(l)
+	var ic: = TextureRect.new()
+	ic.texture = Art.BTN_AD
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.size = Vector2(110, 110)
+	ic.position = Vector2(205, 330)
+	box.add_child(ic)
+	await parent.get_tree().create_timer(2.0).timeout
+	layer.queue_free()
+	on_done.call()
+
+
+
+
+static func _pill_button(text: String, color: Color, w: float, cb: Callable) -> Button:
+	var b: = Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(w, 76)
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb: = StyleBoxFlat.new()
+		sb.bg_color = color.darkened(0.15) if st == "pressed" else (Color(0.7, 0.7, 0.72) if st == "disabled" else color)
+		sb.set_corner_radius_all(38)
+		sb.border_color = Color.WHITE
+		sb.set_border_width_all(4)
+		sb.shadow_color = Color(0, 0, 0, 0.25)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0, 4)
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_font_size_override("font_size", 30)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	b.add_theme_color_override("font_outline_color", color.darkened(0.5))
+	b.add_theme_constant_override("outline_size", 8)
+	b.pressed.connect( func():
+		Sfx.play("click")
+		cb.call())
+	return b
+
+
+static func open_shop(parent: Control) -> void :
+	var layer: = popup_frame(parent, tr_("SHOP"), Vector2(640, 1120))
+	var box: Control = layer.get_meta("box")
+	var list: = VBoxContainer.new()
+	list.position = Vector2(40, 170)
+	list.size = Vector2(560, 760)
+	list.add_theme_constant_override("separation", 12)
+	box.add_child(list)
+	var status: = label(26, Color("#2f4858"))
+	status.position = Vector2(40, 935)
+	status.size = Vector2(560, 50)
+	box.add_child(status)
+	var rebuild: = func(): pass
+	var holder: = {}
+
+	var add_row: = func(icon: Texture2D, title: String, sub: String, btn: Control, gold: = false):
+		var row: = PanelContainer.new()
+		var sb: = StyleBoxFlat.new()
+		sb.bg_color = Color("#fff4c2") if gold else Color(1, 1, 1, 0.95)
+		sb.set_corner_radius_all(26)
+		sb.border_color = Color("#ffb800") if gold else Color("#d6e4ee")
+		sb.set_border_width_all(4 if gold else 2)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 14
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		row.add_theme_stylebox_override("panel", sb)
+		var h: = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		row.add_child(h)
+		var ic: = TextureRect.new()
+		ic.texture = icon
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(100, 100)
+		h.add_child(ic)
+		var v: = VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_child(v)
+		var t: = label(32, Color("#24394a"))
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		t.text = title
+		v.add_child(t)
+		if sub != "":
+			var s: = label(21, Color("#6b8193"))
+			s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			s.custom_minimum_size = Vector2(230, 0)
+			s.text = sub
+			v.add_child(s)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(btn)
+		list.add_child(row)
+
+	var buy_btn: = func(id: String) -> Control:
+		if not Shop.PRODUCTS[id]["consumable"] and Shop.owns(id):
+			var b: Button = _pill_button(tr_("OWNED"), Color("#9aa0a6"), 150, func(): pass)
+			b.disabled = true
+			return b
+		return _pill_button(Shop.prices[id], Color("#22b84f"), 150, func():
+			status.text = "..."
+			Shop.buy(id))
+
+	rebuild = func():
+		for c in list.get_children():
+			c.queue_free()
+		if not Shop.owns("starter_pack"):
+			add_row.call(Art.SHOP_GIFT, tr_("STARTER"), tr_("STARTER_DESC") % [Shop.STARTER_COINS, Shop.STARTER_HINTS], buy_btn.call("starter_pack"), true)
+		add_row.call(Art.SHOP_NOADS, tr_("NO_ADS"), tr_("NO_ADS_DESC"), buy_btn.call("no_ads"))
+		var icons: = [Art.SHOP_COINS[0], Art.SHOP_COINS[1], Art.SHOP_COINS[2]]
+		var ids: = ["coins_500", "coins_1500", "coins_4000"]
+		for i in 3:
+			var n: int = Shop.PRODUCTS[ids[i]]["coins"]
+			add_row.call(icons[i], tr_("COINS_N") % n, tr_("BEST_VALUE") if i == 2 else "", buy_btn.call(ids[i]))
+		var hb: Button = _pill_button("%d" % Shop.HINT_PACK_COST, Color("#ffa000"), 150, func():
+			if Shop.buy_hints_with_coins():
+				Sfx.play("seal")
+				status.text = tr_("THANKS")
+			else:
+				Sfx.play("error")
+				status.text = tr_("NOT_ENOUGH"))
+		hb.icon = Art.COIN
+		hb.expand_icon = true
+		hb.add_theme_constant_override("icon_max_width", 40)
+		add_row.call(Art.BTN_HINT, tr_("HINTS_N") % Shop.HINT_PACK, "", hb)
+	holder["rebuild"] = rebuild
+	rebuild.call()
+
+	var on_done: = func(id: String, ok: bool):
+		if not is_instance_valid(layer):
+			return
+		status.text = tr_("THANKS") if ok else ""
+		if ok:
+			Sfx.play("win")
+		holder["rebuild"].call()
+	Shop.purchase_done.connect(on_done)
+	var on_changed: = func():
+		if is_instance_valid(layer):
+			holder["rebuild"].call()
+	Shop.changed.connect(on_changed)
+	layer.tree_exiting.connect( func():
+		Shop.purchase_done.disconnect(on_done)
+		Shop.changed.disconnect(on_changed))
+
+	var restore: = Button.new()
+	restore.flat = true
+	restore.text = tr_("RESTORE")
+	restore.focus_mode = Control.FOCUS_NONE
+	restore.add_theme_font_size_override("font_size", 24)
+	restore.add_theme_color_override("font_color", Color("#2a7ad8"))
+	restore.position = Vector2(40, 975)
+	restore.size = Vector2(560, 40)
+	restore.pressed.connect( func(): Shop.restore())
+	box.add_child(restore)
+	if Shop.is_test_mode():
+		var tm: = label(20, Color("#c0392b"))
+		tm.text = tr_("TEST_MODE")
+		tm.position = Vector2(40, 1012)
+		tm.size = Vector2(560, 30)
+		box.add_child(tm)
+	var close: = tex_button(Art.BTN_CLOSE, Vector2(100, 100), func(): layer.queue_free())
+	close.position = Vector2(270, 1050)
+	box.add_child(close)
+
+
+static func open_offer(parent: Control, title: String, icon: Texture2D, message: String, cost: int, 
+		on_coins: Callable, on_ad: = Callable(), on_restart: = Callable()) -> Control:
+
+	var h: = 640.0 if message != "" else 560.0
+	var layer: = popup_frame(parent, title, Vector2(560, h))
+	var box: Control = layer.get_meta("box")
+	var ic: = TextureRect.new()
+	ic.texture = icon
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size = Vector2(130, 130)
+	ic.position = Vector2(215, 165)
+	box.add_child(ic)
+	var y: = 330.0
+	if message != "":
+		var l: = label(26, Color("#2f4858"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.text = message
+		l.position = Vector2(40, 300)
+		l.size = Vector2(480, 80)
+		box.add_child(l)
+		y = 400.0
+	var two: = on_ad.is_valid()
+	var cb: Button = _pill_button("%d" % cost, Color("#f2a93b"), 220, func():
+		layer.queue_free()
+		on_coins.call())
+	cb.icon = Art.COIN
+	cb.expand_icon = true
+	cb.add_theme_constant_override("icon_max_width", 40)
+	cb.position = Vector2(40 if two else 170, y)
+	box.add_child(cb)
+	if two:
+		var ab: Button = _pill_button(tr_("FREE"), Color("#2fae5f"), 220, func():
+			layer.queue_free()
+			on_ad.call())
+		ab.icon = Art.BTN_AD
+		ab.expand_icon = true
+		ab.add_theme_constant_override("icon_max_width", 44)
+		ab.position = Vector2(300, y)
+		box.add_child(ab)
+	var by: = y + 120.0
+	if on_restart.is_valid():
+		var rb: = tex_button(Art.BTN_RESTART, Vector2(90, 90), func():
+			layer.queue_free()
+			on_restart.call())
+		rb.position = Vector2(170, by)
+		box.add_child(rb)
+	var close: = tex_button(Art.BTN_CLOSE, Vector2(90, 90), func(): layer.queue_free())
+	close.position = Vector2(300 if on_restart.is_valid() else 235, by)
+	box.add_child(close)
+	return layer
+
+
+static func open_hint_offer(parent: Control, on_ad: Callable, on_coins: Callable) -> void :
+
+	open_offer(parent, tr_("HINTS_N") % Shop.HINT_PACK, Art.BTN_HINT, "", Shop.HINT_PACK_COST, on_coins, on_ad)
+
+
+static func open_skins(parent: Control) -> void :
+
+	var layer: = popup_frame(parent, tr_("SKINS"), Vector2(640, 1060))
+	var box: Control = layer.get_meta("box")
+	var status: = label(26, Color("#2f4858"))
+	status.position = Vector2(40, 905)
+	status.size = Vector2(560, 40)
+	box.add_child(status)
+	var holder: = {}
+	var build: = func():
+		for c in box.get_children():
+			if c.has_meta("skin_ui"):
+				c.queue_free()
+		var y: = 165.0
+		for kind in ["box", "bg"]:
+			var head: = label(30, Color("#24394a"))
+			head.text = tr_("SKIN_BOXES" if kind == "box" else "SKIN_BACKGROUNDS")
+			head.position = Vector2(40, y)
+			head.size = Vector2(560, 44)
+			head.set_meta("skin_ui", true)
+			box.add_child(head)
+			y += 50.0
+			var i: = 0
+			for e in Shop.SKINS[kind]:
+				var id: String = e[0]
+				var x: = 40.0 + i * 142.0
+				var tex: Texture2D = Art.BOX_SKINS[id] if kind == "box" else Art.BG_SKINS[id]
+				var b: = TextureButton.new()
+				b.texture_normal = tex
+				b.ignore_texture_size = true
+				b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED if kind == "box" else TextureButton.STRETCH_KEEP_ASPECT_COVERED
+				b.position = Vector2(x + 6, y)
+				b.size = Vector2(118, 250)
+				b.set_meta("skin_ui", true)
+				var sel: = Shop.skin_selected(kind) == id
+				if sel:
+					var fr: = ReferenceRect.new()
+					fr.border_color = Color("#2fae5f")
+					fr.border_width = 6
+					fr.editor_only = false
+					fr.position = Vector2(x, y - 6)
+					fr.size = Vector2(130, 262)
+					fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					fr.set_meta("skin_ui", true)
+					box.add_child(fr)
+				b.pressed.connect( func():
+					Sfx.play("click")
+					if Shop.use_skin(kind, id):
+						status.text = ""
+					else:
+						Sfx.play("error")
+						status.text = tr_("NOT_ENOUGH"))
+				box.add_child(b)
+				var tag: = label(24, Color.WHITE, Color("#1b2f42"), 6)
+				tag.position = Vector2(x, y + 256)
+				tag.size = Vector2(130, 36)
+				tag.set_meta("skin_ui", true)
+				if sel:
+					tag.text = tr_("SKIN_ON")
+				elif Shop.skin_owned(kind, id):
+					tag.text = tr_("SKIN_USE")
+				else:
+					tag.text = "%d" % e[1]
+					var ci: = TextureRect.new()
+					ci.texture = Art.COIN
+					ci.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					ci.size = Vector2(30, 30)
+					ci.position = Vector2(x + 14, y + 259)
+					ci.set_meta("skin_ui", true)
+					box.add_child(ci)
+				box.add_child(tag)
+				i += 1
+			y += 310.0
+	holder["build"] = build
+	build.call()
+	var on_changed: = func():
+		if is_instance_valid(layer):
+			holder["build"].call()
+	Shop.changed.connect(on_changed)
+	layer.tree_exiting.connect( func(): Shop.changed.disconnect(on_changed))
+	var close: = tex_button(Art.BTN_CLOSE, Vector2(100, 100), func(): layer.queue_free())
+	close.position = Vector2(270, 955)
+	box.add_child(close)

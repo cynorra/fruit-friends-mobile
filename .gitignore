@@ -1,0 +1,27 @@
+# Godot 4+ specific ignores
+.godot/
+
+# Android build & exports
+build/
+*.apk
+*.aab
+*.apks
+*.xapk
+*.keystore
+*.jks
+android/build/build/
+android/build/.gradle/
+android/build/local.properties
+
+# Temporary recovery artifacts
+_pulled_apks/
+_recovered_godot/
+extracted_apk_assets/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.tmp
+*.log
