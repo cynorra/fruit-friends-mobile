@@ -24,13 +24,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK components
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.1.13356709"
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.1.13356709"
 
       - name: Download Godot ${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }} and Export Templates
         run: |
@@ -40,10 +38,15 @@ jobs:
           chmod +x /tmp/godot/Godot_v${GODOT_TAG}_linux.x86_64
           echo "/tmp/godot" >> $GITHUB_PATH
 
-          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
+          TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
+          mkdir -p "$TEMPLATES_DIR"
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_TAG}_export_templates.tpz" -O templates.tpz
           unzip -q templates.tpz -d /tmp/templates
-          mv /tmp/templates/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}/"
+          mv /tmp/templates/templates/* "$TEMPLATES_DIR/"
+
+          mkdir -p android/build
+          unzip -q -o "$TEMPLATES_DIR/android_source.zip" -d android/build
+          echo "${GODOT_VERSION}.${GODOT_STATUS}" > android/.build_version
 
       - name: Sync versionCode with GITHUB_RUN_NUMBER
         run: |
@@ -51,14 +54,22 @@ jobs:
           sed -i "s/^version\/code=.*/version\/code=${VERSION_CODE}/g" export_presets.cfg
           echo "Set version/code=${VERSION_CODE}"
 
-      - name: Configure Android SDK in Godot Editor Settings
+      - name: Configure Android SDK and Debug Keystore in Godot Editor Settings
         run: |
-          mkdir -p "$HOME/.config/godot"
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+              -keystore "$HOME/.android/debug.keystore" -storepass android \
+              -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          fi
           cat <<EOF > "$HOME/.config/godot/editor_settings-4.8.tres"
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/java_sdk_path = "${JAVA_HOME}"
           export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           EOF
 
       - name: Import Godot project
