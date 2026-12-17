@@ -23,6 +23,8 @@ var blink_slot: = -1
 var hint_mode: = 0
 var land: = 0.0
 var seal_pop: = 0.0
+var base_x: = 0.0
+var _shake_tween: Tween = null
 var _t: = 0.0
 
 
@@ -84,7 +86,7 @@ func hit(p: Vector2) -> bool:
 
 func _process(delta: float) -> void :
 	_t += delta
-	if selected or hint_mode > 0 or land > 0.0 or seal_pop > 0.0 or frozen or no_in or ( not unlocked and key_color >= 0):
+	if selected or sealed or hint_mode > 0 or land > 0.0 or seal_pop > 0.0 or frozen or no_in or ( not unlocked and key_color >= 0):
 		queue_redraw()
 
 

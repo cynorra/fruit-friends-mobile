@@ -49,6 +49,22 @@ func log_level_complete(level_number: int, moves: int, stars: int) -> void:
 	})
 
 
+func log_level_restart(level_number: int, moves: int) -> void:
+	log_event("level_restart", {"level_number": level_number, "moves": moves})
+
+
+func log_level_stuck(level_number: int) -> void:
+	log_event("level_stuck", {"level_number": level_number})
+
+
+func log_booster_used(booster_type: String, level_number: int) -> void:
+	log_event("booster_used", {"type": booster_type, "level_number": level_number})
+
+
+func log_daily_reward(streak_day: int, coins: int) -> void:
+	log_event("daily_reward_claimed", {"day": streak_day, "coins": coins})
+
+
 func log_purchase(product_id: String, price: String) -> void:
 	log_event("in_app_purchase", {
 		"product_id": product_id,

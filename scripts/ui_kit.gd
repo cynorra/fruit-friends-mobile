@@ -464,3 +464,132 @@ static func open_skins(parent: Control) -> void :
 	var close: = tex_button(Art.BTN_CLOSE, Vector2(100, 100), func(): layer.queue_free())
 	close.position = Vector2(270, 955)
 	box.add_child(close)
+
+
+static func open_daily_reward(parent: Control, on_claimed: Callable = Callable()) -> void :
+	var layer := popup_frame(parent, tr_("DAILY_REWARD"), Vector2(580, 680))
+	var box: Control = layer.get_meta("box")
+	var can_claim := Sfx.can_claim_daily()
+	var streak := Sfx.get_daily_streak()
+	var day_num := (streak % Sfx.DAILY_REWARDS.size()) + 1
+	var reward := Sfx.get_next_daily_reward()
+
+	var ic := TextureRect.new()
+	ic.texture = Art.SHOP_GIFT
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size = Vector2(150, 150)
+	ic.position = Vector2(215, 165)
+	box.add_child(ic)
+
+	var day_lbl := label(34, Color("#24394a"))
+	day_lbl.text = tr_("STREAK_DAY") % day_num
+	day_lbl.position = Vector2(40, 325)
+	day_lbl.size = Vector2(500, 48)
+	box.add_child(day_lbl)
+
+	var rew_row := HBoxContainer.new()
+	rew_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	rew_row.position = Vector2(90, 380)
+	rew_row.size = Vector2(400, 64)
+	rew_row.add_theme_constant_override("separation", 10)
+	box.add_child(rew_row)
+	var ci := TextureRect.new()
+	ci.texture = Art.COIN
+	ci.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ci.custom_minimum_size = Vector2(54, 54)
+	rew_row.add_child(ci)
+	var rl := label(46, Color("#ffb800"), Color("#7a4a00"), 10)
+	rl.text = "+%d" % reward
+	rew_row.add_child(rl)
+
+	if can_claim:
+		var claim_btn := _pill_button(tr_("CLAIM"), Color("#22b84f"), 280, func():
+			var got := Sfx.claim_daily()
+			if got > 0:
+				Shop.add_coins(got)
+				Sfx.play("win")
+				Sfx.vibrate(50)
+				Firebase.log_daily_reward(day_num, got)
+				if on_claimed.is_valid():
+					on_claimed.call()
+			layer.queue_free())
+		claim_btn.position = Vector2(150, 465)
+		box.add_child(claim_btn)
+	else:
+		var done_lbl := label(28, Color("#6b8193"))
+		done_lbl.text = tr_("CLAIMED")
+		done_lbl.position = Vector2(40, 475)
+		done_lbl.size = Vector2(500, 48)
+		box.add_child(done_lbl)
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
+	close.position = Vector2(242, 565)
+	box.add_child(close)
+
+
+static func open_level_select(parent: Control, on_select: Callable) -> void :
+	var layer := popup_frame(parent, tr_("LEVELS"), Vector2(640, 1020))
+	var box: Control = layer.get_meta("box")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(36, 175)
+	scroll.size = Vector2(568, 700)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(grid)
+
+	var max_unlocked := Sfx.get_max_unlocked_level()
+	var total := LevelData.LEVELS.size()
+	for i in total:
+		var unlocked := i <= max_unlocked
+		var stars := Sfx.get_level_stars(i)
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(126, 126)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.disabled = not unlocked
+		var bg_col := Color("#2a8fe0") if unlocked else Color("#9aa9b5")
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = bg_col.darkened(0.15) if st == "pressed" else bg_col
+			sb.set_corner_radius_all(24)
+			sb.border_color = Color("#ffd21f") if (unlocked and stars == 3) else Color.WHITE
+			sb.set_border_width_all(4)
+			btn.add_theme_stylebox_override(st, sb)
+		var vb := VBoxContainer.new()
+		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(vb)
+		var num := label(36, Color.WHITE, Color("#173a5c"), 8)
+		num.text = str(i + 1)
+		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(num)
+		var srow := HBoxContainer.new()
+		srow.alignment = BoxContainer.ALIGNMENT_CENTER
+		srow.add_theme_constant_override("separation", 2)
+		srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(srow)
+		for s in 3:
+			var si := TextureRect.new()
+			si.texture = Art.STAR if s < stars else Art.STAR_EMPTY
+			si.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			si.custom_minimum_size = Vector2(26, 26)
+			si.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			srow.add_child(si)
+		if unlocked:
+			var idx := i
+			btn.pressed.connect(func():
+				Sfx.play("click")
+				layer.queue_free()
+				on_select.call(idx))
+		grid.add_child(btn)
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
+	close.position = Vector2(272, 900)
+	box.add_child(close)

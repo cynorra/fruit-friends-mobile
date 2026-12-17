@@ -1,22 +1,29 @@
-
 extends Control
 
 var logo: TextureRect
 var play_label: Label
-var level_label: Label
+var level_btn: Button
 var coin_btn: Button
+var star_lbl: Label
+var daily_btn: TextureButton
+var daily_dot: Control
 var fruits: Array[TextureRect] = []
-var _t: = 0.0
+var _t := 0.0
 
 
-func _ready() -> void :
-	var bg: = TextureRect.new()
+func _ready() -> void:
+	var bg := TextureRect.new()
 	bg.texture = Shop.bg_texture()
-	var on_bg: = func():
+	var on_bg := func():
 		if is_instance_valid(bg):
 			bg.texture = Shop.bg_texture()
 	Shop.changed.connect(on_bg)
-	tree_exiting.connect( func(): Shop.changed.disconnect(on_bg))
+	Shop.changed.connect(refresh_texts)
+	tree_exiting.connect(func():
+		if Shop.changed.is_connected(on_bg):
+			Shop.changed.disconnect(on_bg)
+		if Shop.changed.is_connected(refresh_texts):
+			Shop.changed.disconnect(refresh_texts))
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -34,9 +41,8 @@ func _ready() -> void :
 	logo.pivot_offset = Vector2(330, 170)
 	add_child(logo)
 
-
 	for i in Art.ITEMS.size():
-		var f: = TextureRect.new()
+		var f := TextureRect.new()
 		f.texture = Art.ITEMS[i]
 		f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		f.size = Vector2(120, 120)
@@ -44,91 +50,179 @@ func _ready() -> void :
 		add_child(f)
 		fruits.append(f)
 
-	var play: = UiKit.tex_button(Art.BTN_PLAY, Vector2(420, 150), _on_play)
+	var play := UiKit.tex_button(Art.BTN_PLAY, Vector2(420, 150), _on_play)
 	play.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	play.offset_left = -210
 	play.offset_right = 210
-	play.offset_top = -420
-	play.offset_bottom = -270
+	play.offset_top = -380
+	play.offset_bottom = -230
 	add_child(play)
 	play_label = UiKit.label(58, Color.WHITE, Color("#0b3d1d"), 14)
 	play_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	play_label.offset_top = -14
 	play.add_child(play_label)
-	level_label = UiKit.label(36, Color.WHITE, Color("#1b2f42"), 12)
-	level_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	level_label.offset_left = -200
-	level_label.offset_right = 200
-	level_label.offset_top = -485
-	level_label.offset_bottom = -430
-	add_child(level_label)
 
+	# Clickable Level pill that opens Level Selector
+	level_btn = Button.new()
+	level_btn.focus_mode = Control.FOCUS_NONE
+	level_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	level_btn.offset_left = -170
+	level_btn.offset_right = 170
+	level_btn.offset_top = -465
+	level_btn.offset_bottom = -400
+	level_btn.add_theme_font_size_override("font_size", 32)
+	level_btn.add_theme_color_override("font_color", Color.WHITE)
+	level_btn.add_theme_color_override("font_outline_color", Color("#1b2f42"))
+	level_btn.add_theme_constant_override("outline_size", 10)
+	var lsb := StyleBoxFlat.new()
+	lsb.bg_color = Color(0.16, 0.56, 0.88, 0.9)
+	lsb.set_corner_radius_all(32)
+	lsb.border_color = Color.WHITE
+	lsb.set_border_width_all(4)
+	for st in ["normal", "hover", "pressed"]:
+		level_btn.add_theme_stylebox_override(st, lsb)
+	level_btn.pressed.connect(func():
+		Sfx.play("click")
+		UiKit.open_level_select(self, _on_pick_level))
+	add_child(level_btn)
 
-	var shop_btn: = Button.new()
+	# Top-left Coins pill
+	var shop_btn := Button.new()
 	shop_btn.focus_mode = Control.FOCUS_NONE
 	shop_btn.icon = Art.COIN
 	shop_btn.expand_icon = true
-	shop_btn.add_theme_constant_override("icon_max_width", 48)
-	shop_btn.add_theme_font_size_override("font_size", 34)
+	shop_btn.add_theme_constant_override("icon_max_width", 46)
+	shop_btn.add_theme_font_size_override("font_size", 32)
 	shop_btn.add_theme_color_override("font_color", Color("#e08a00"))
-	var ssb: = StyleBoxFlat.new()
+	var ssb := StyleBoxFlat.new()
 	ssb.bg_color = Color(1, 1, 1, 0.92)
 	ssb.set_corner_radius_all(40)
 	ssb.content_margin_left = 14
-	ssb.content_margin_right = 22
+	ssb.content_margin_right = 20
 	for st in ["normal", "hover", "pressed"]:
 		shop_btn.add_theme_stylebox_override(st, ssb)
-	shop_btn.position = Vector2(24, 50)
-	shop_btn.custom_minimum_size = Vector2(200, 80)
-	shop_btn.pressed.connect( func():
+	shop_btn.position = Vector2(22, 48)
+	shop_btn.custom_minimum_size = Vector2(185, 76)
+	shop_btn.pressed.connect(func():
 		Sfx.play("click")
 		UiKit.open_shop(self))
 	add_child(shop_btn)
 	coin_btn = shop_btn
-	Shop.changed.connect(refresh_texts)
 
-	var skins: = UiKit.tex_button(Art.BTN_SKINS, Vector2(96, 96), func(): UiKit.open_skins(self))
+	# Total Stars pill next to Coins
+	var star_panel := PanelContainer.new()
+	var stsb := StyleBoxFlat.new()
+	stsb.bg_color = Color(1, 1, 1, 0.92)
+	stsb.set_corner_radius_all(36)
+	stsb.content_margin_left = 12
+	stsb.content_margin_right = 16
+	stsb.content_margin_top = 8
+	stsb.content_margin_bottom = 8
+	star_panel.add_theme_stylebox_override("panel", stsb)
+	star_panel.position = Vector2(218, 48)
+	star_panel.custom_minimum_size = Vector2(120, 76)
+	add_child(star_panel)
+	var sh := HBoxContainer.new()
+	sh.alignment = BoxContainer.ALIGNMENT_CENTER
+	sh.add_theme_constant_override("separation", 6)
+	star_panel.add_child(sh)
+	var si := TextureRect.new()
+	si.texture = Art.STAR
+	si.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	si.custom_minimum_size = Vector2(40, 40)
+	sh.add_child(si)
+	star_lbl = UiKit.label(30, Color("#e08a00"))
+	sh.add_child(star_lbl)
+
+	# Daily Reward button (bottom-right)
+	daily_btn = UiKit.tex_button(Art.SHOP_GIFT, Vector2(108, 108), func():
+		UiKit.open_daily_reward(self, refresh_texts))
+	daily_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	daily_btn.offset_left = -138
+	daily_btn.offset_right = -30
+	daily_btn.offset_top = -150
+	daily_btn.offset_bottom = -42
+	add_child(daily_btn)
+	daily_dot = UiKit.badge(daily_btn, "!")
+	daily_dot.add_theme_stylebox_override("normal", _dot_style())
+
+	var skins := UiKit.tex_button(Art.BTN_SKINS, Vector2(92, 92), func(): UiKit.open_skins(self))
 	skins.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	skins.offset_left = -232
-	skins.offset_right = -136
-	skins.offset_top = 40
-	skins.offset_bottom = 136
+	skins.offset_left = -222
+	skins.offset_right = -130
+	skins.offset_top = 42
+	skins.offset_bottom = 134
 	add_child(skins)
 
-	var gear: = UiKit.tex_button(Art.BTN_SETTINGS, Vector2(96, 96), func(): UiKit.open_settings(self, refresh_texts))
+	var gear := UiKit.tex_button(Art.BTN_SETTINGS, Vector2(92, 92), func(): UiKit.open_settings(self, refresh_texts))
 	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	gear.offset_left = -120
-	gear.offset_right = -24
-	gear.offset_top = 40
-	gear.offset_bottom = 136
+	gear.offset_left = -114
+	gear.offset_right = -22
+	gear.offset_top = 42
+	gear.offset_bottom = 134
 	add_child(gear)
 	refresh_texts()
 	Sfx.play("chime", 0.1)
 
 
-func refresh_texts() -> void :
+func _dot_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#ff3150")
+	sb.set_corner_radius_all(18)
+	sb.border_color = Color.WHITE
+	sb.set_border_width_all(3)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	return sb
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		for i in range(get_child_count() - 1, -1, -1):
+			var ch := get_child(i)
+			if ch.has_meta("box"):
+				ch.queue_free()
+				return
+		get_tree().quit()
+
+
+func refresh_texts() -> void:
+	if not is_instance_valid(play_label):
+		return
 	play_label.text = tr("PLAY")
-	level_label.text = tr("LEVEL") % (int(Sfx.get_save("progress", "level", 0)) + 1)
+	level_btn.text = (tr("LEVEL") % (int(Sfx.get_save("progress", "level", 0)) + 1)) + "  ▾"
 	coin_btn.text = "%d  +" % Shop.coins()
+	star_lbl.text = str(Sfx.get_total_stars())
+	if is_instance_valid(daily_dot):
+		daily_dot.visible = Sfx.can_claim_daily()
 
 
-func _process(delta: float) -> void :
+func _process(delta: float) -> void:
 	_t += delta
 	logo.rotation = 0.0
-	logo.scale = Vector2.ONE * (1.0 + sin(_t * 2.0) * 0.01)
-	var vs: = size
-
-	var n: = fruits.size()
-	var per: = ceili(n / 2.0)
+	logo.scale = Vector2.ONE * (1.0 + sin(_t * 2.0) * 0.012)
+	if is_instance_valid(daily_btn) and Sfx.can_claim_daily():
+		daily_btn.scale = Vector2.ONE * (1.0 + absf(sin(_t * 3.5)) * 0.08)
+	elif is_instance_valid(daily_btn):
+		daily_btn.scale = Vector2.ONE
+	var vs := size
+	var n := fruits.size()
+	var per := ceili(n / 2.0)
 	for i in n:
-		var f: = fruits[i]
-		var row: = i / per
-		var col: = i % per
-		var step: = vs.x * 0.8 / per
-		var x: = vs.x * 0.1 + step * (col + 0.5) + (step * 0.5 if row == 1 else 0.0) - step * 0.25
-		var y: = vs.y * 0.43 + row * 125.0 + sin(_t * 1.4 + i * 0.7) * 7.0
+		var f := fruits[i]
+		var row := i / per
+		var col := i % per
+		var step := vs.x * 0.8 / per
+		var x := vs.x * 0.1 + step * (col + 0.5) + (step * 0.5 if row == 1 else 0.0) - step * 0.25
+		var y := vs.y * 0.43 + row * 125.0 + sin(_t * 1.4 + i * 0.7) * 7.0
 		f.position = Vector2(x, y) - f.size / 2.0
 		f.rotation = sin(_t * 0.9 + i) * 0.05
 
-func _on_play() -> void :
+
+func _on_pick_level(idx: int) -> void:
+	Sfx.set_save("progress", "level", idx)
+	get_tree().change_scene_to_file("res://scenes/game.tscn")
+
+
+func _on_play() -> void:
 	get_tree().change_scene_to_file("res://scenes/game.tscn")

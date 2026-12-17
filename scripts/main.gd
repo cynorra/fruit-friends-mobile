@@ -15,6 +15,12 @@ var busy: = false
 var extra_count: = 0
 var stuck_shown: = false
 var tip_key: = ""
+var _level_gen: = 0
+var _advancing: = false
+var _combo: = 0
+var _last_seal_move: = -10
+var _last_win_stars: = 3
+var _last_win_reward: = 0
 
 var board: Node2D
 var ui: CanvasLayer
@@ -24,6 +30,7 @@ var tip_label: Label
 var tip_panel: PanelContainer
 var undo_btn: TextureButton
 var extra_btn: TextureButton
+var ad_badge: TextureRect
 var hint_btn: TextureButton
 var hint_badge: Label
 var ui_root: Control
@@ -68,10 +75,39 @@ func _ready() -> void :
 	hints = Shop.hints()
 	coins = Shop.coins()
 	Shop.changed.connect(_on_shop_changed)
+	tree_exiting.connect(func():
+		if Shop.changed.is_connected(_on_shop_changed):
+			Shop.changed.disconnect(_on_shop_changed))
 	start_level(level_index)
 
 
+func _process(delta: float) -> void :
+	if win_layer and win_layer.visible and sunburst:
+		sunburst.rotation += delta * 0.35
+
+
+func _notification(what: int) -> void :
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _close_top_popup():
+			return
+		if not busy:
+			get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+func _close_top_popup() -> bool:
+	if not ui_root:
+		return false
+	for i in range(ui_root.get_child_count() - 1, -1, -1):
+		var ch := ui_root.get_child(i)
+		if ch.has_meta("box"):
+			ch.queue_free()
+			return true
+	return false
+
+
 func _on_shop_changed() -> void :
+	if not is_instance_valid(bg_rect):
+		return
 	bg_rect.texture = Shop.bg_texture()
 	hints = Shop.hints()
 	coins = Shop.coins()
@@ -81,6 +117,10 @@ func _on_shop_changed() -> void :
 
 
 func start_level(idx: int) -> void :
+	_level_gen += 1
+	_advancing = false
+	_combo = 0
+	_last_seal_move = -10
 	level_index = clampi(idx, 0, LevelData.LEVELS.size() - 1)
 	for c in cells:
 		c.queue_free()
@@ -142,8 +182,11 @@ func _layout() -> void :
 			var c: = cells[i]
 			c.size = Vector2(cw, ch)
 			c.position = Vector2(x0 + k * (cw + gap), y)
+			c.base_x = c.position.x
 			c.queue_redraw()
 			i += 1
+	if sunburst:
+		sunburst.position = vs / 2.0 - sunburst.size / 2.0
 
 
 
@@ -249,6 +292,7 @@ func do_move(a: HiveCell, b: HiveCell) -> void :
 	tw.chain().tween_callback( func():
 		b.pending_in = 0
 		Sfx.play("land")
+		Sfx.vibrate(15)
 		b.land = 1.0
 		create_tween().tween_property(b, "land", 0.0, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		busy = false
@@ -260,6 +304,15 @@ func _after_move(b: HiveCell) -> void :
 	if b.is_complete():
 		b.sealed = true
 		seals += 1
+		if moves - _last_seal_move <= 2:
+			_combo += 1
+		else:
+			_combo = 1
+		_last_seal_move = moves
+		if _combo >= 2:
+			var bonus: int = 5 * (_combo - 1)
+			Shop.add_coins(bonus)
+			_float_text(b.position + Vector2(0, -140), (tr("COMBO") % _combo) + " +%d" % bonus, Color("#ffd21f"))
 		Sfx.vibrate(40)
 		Sfx.play("seal", 0.0)
 		get_tree().create_timer(0.25).timeout.connect( func(): Sfx.play("chime", 0.15))
@@ -280,10 +333,16 @@ func _after_move(b: HiveCell) -> void :
 	if opened:
 		Sfx.play("unlock")
 	if _is_won():
+		busy = true
+		var gen := _level_gen
 		await get_tree().create_timer(0.5).timeout
+		if not is_inside_tree() or gen != _level_gen:
+			return
+		busy = false
 		_show_win()
 	elif not _has_any_move():
 		_set_tip("NO_MOVES")
+		Firebase.log_level_stuck(level_index + 1)
 		_on_stuck()
 
 
@@ -322,14 +381,33 @@ func _refresh() -> void :
 	undo_btn.disabled = history.is_empty()
 	undo_btn.modulate = Color(1, 1, 1, 0.5 if history.is_empty() else 1.0)
 	extra_btn.modulate = Color(1, 1, 1, 0.5 if extra_count >= Shop.MAX_EXTRA_BOXES else 1.0)
+	if ad_badge:
+		ad_badge.visible = (extra_count == 0)
 
 
 func _shake(c: HiveCell) -> void :
 	Sfx.play("error")
-	var x: = c.position.x
+	Sfx.vibrate(25)
+	if c._shake_tween and c._shake_tween.is_valid():
+		c._shake_tween.kill()
+	c.position.x = c.base_x
 	var tw: = create_tween()
+	c._shake_tween = tw
 	for o in [10.0, -10.0, 6.0, 0.0]:
-		tw.tween_property(c, "position:x", x + o, 0.04)
+		tw.tween_property(c, "position:x", c.base_x + o, 0.04)
+
+
+func _float_text(pos: Vector2, txt: String, color: Color) -> void :
+	var lbl := _label(34, color, Color("#3a2340"), 10)
+	lbl.text = txt
+	lbl.size = Vector2(360, 54)
+	lbl.position = pos - Vector2(180, 27)
+	lbl.z_index = 20
+	board.add_child(lbl)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y - 95.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.45).set_delay(0.45)
+	tw.chain().tween_callback(lbl.queue_free)
 
 
 func _burst(pos: Vector2, color: Color, amount: int) -> void :
@@ -426,6 +504,7 @@ func _offer_extra(message: String, with_restart: = false) -> void :
 func _give_extra() -> void :
 	extra_count += 1
 	stuck_shown = false
+	Firebase.log_booster_used("extra_box", level_index + 1)
 	var cell: = HiveCell.new()
 	board.add_child(cell)
 	cells.append(cell)
@@ -441,8 +520,9 @@ func _on_stuck() -> void :
 	if stuck_shown:
 		return
 	stuck_shown = true
+	var gen := _level_gen
 	await get_tree().create_timer(0.6).timeout
-	if win_layer.visible or _has_any_move():
+	if not is_inside_tree() or gen != _level_gen or win_layer.visible or _has_any_move():
 		return
 	if extra_count < Shop.MAX_EXTRA_BOXES:
 		_offer_extra(tr("STUCK_MSG"), true)
@@ -479,6 +559,7 @@ func _on_shuffle() -> void :
 			return
 		if shuffle_board():
 			Shop.spend(Shop.SHUFFLE_COST)
+			Firebase.log_booster_used("shuffle", level_index + 1)
 		else:
 			Sfx.play("error")
 			_set_tip("NO_MOVES"))
@@ -556,6 +637,7 @@ func _on_hint() -> void :
 		return
 	hints -= 1
 	Shop.add_hints(-1)
+	Firebase.log_booster_used("hint", level_index + 1)
 	_select(null)
 	_clear_hint()
 	cells[mv[0]].hint_mode = 1
@@ -566,17 +648,26 @@ func _on_hint() -> void :
 
 
 
+func _update_win_texts() -> void :
+	var last: bool = level_index >= LevelData.LEVELS.size() - 1
+	win_title.text = tr("WIN_TITLE")
+	win_label.text = (tr("WIN_ALL") if last else tr("WIN_LEVEL") % (level_index + 1)) + "\n" + tr("MOVES") % moves
+	win_coin_label.text = "+%d" % _last_win_reward
+
+
 func _show_win() -> void :
 	var last: bool = level_index >= LevelData.LEVELS.size() - 1
 	var par: int = LevelData.LEVELS[level_index]["par"]
 	var stars: = 3 if moves <= par + 2 else (2 if moves <= par + 8 else 1)
-	win_title.text = tr("WIN_TITLE")
-	win_label.text = (tr("WIN_ALL") if last else tr("WIN_LEVEL") % (level_index + 1)) + "\n" + tr("MOVES") % moves
+	_last_win_stars = stars
+	Sfx.set_level_stars(level_index, stars)
 	_save_progress(0 if last else level_index + 1)
 	var reward: = 10 + stars * 5
+	_last_win_reward = reward
 	Shop.add_coins(reward)
 	Firebase.log_level_complete(level_index + 1, moves, stars)
-	win_coin_label.text = "+%d" % reward
+	_update_win_texts()
+	Sfx.vibrate(65)
 	Sfx.play("win", 0.0)
 	get_tree().create_timer(0.9).timeout.connect( func(): Sfx.play("chime", 0.2))
 	win_layer.visible = true
@@ -599,22 +690,24 @@ func _show_win() -> void :
 
 
 func _on_next() -> void :
+	if _advancing:
+		return
+	_advancing = true
 	var last: bool = level_index >= LevelData.LEVELS.size() - 1
 	var next_idx: int = 0 if last else level_index + 1
 	Ads.on_level_completed(level_index + 1, func():
-		start_level(next_idx))
-
-
+		if is_inside_tree():
+			start_level(next_idx))
 
 
 func _save_progress(idx: int) -> void :
-	Sfx.set_save("progress", "level", idx)
+	Sfx.set_progress(idx)
 
 
 func refresh_texts() -> void :
 	_refresh()
 	if win_layer.visible:
-		_show_win()
+		_update_win_texts()
 
 
 func _set_tip(key: String) -> void :
@@ -770,14 +863,17 @@ func _build_ui() -> void :
 	root.add_child(bar)
 	undo_btn = _tex_button(Art.BTN_UNDO, 112, _on_undo)
 	bar.add_child(undo_btn)
-	bar.add_child(_tex_button(Art.BTN_RESTART, 112, func(): if not busy: start_level(level_index)))
+	bar.add_child(_tex_button(Art.BTN_RESTART, 112, func():
+		if not busy and not win_layer.visible:
+			Firebase.log_level_restart(level_index + 1, moves)
+			start_level(level_index)))
 	hint_btn = _tex_button(Art.BTN_HINT, 112, _on_hint)
 	bar.add_child(hint_btn)
 	hint_badge = UiKit.badge(hint_btn, "3")
 	bar.add_child(_tex_button(Art.BTN_SHUFFLE, 112, _on_shuffle))
 	extra_btn = _tex_button(Art.BTN_EXTRA, 112, _on_extra)
 	bar.add_child(extra_btn)
-	var ad_badge: = TextureRect.new()
+	ad_badge = TextureRect.new()
 	ad_badge.texture = Art.BTN_AD
 	ad_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ad_badge.size = Vector2(48, 48)
