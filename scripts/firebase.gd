@@ -3,7 +3,7 @@ extends Node
 var _core: Object = null
 var _analytics: Object = null
 var _crashlytics: Object = null
-var _initialized := false
+var _initialized: bool = false
 
 
 func _ready() -> void:
@@ -29,6 +29,18 @@ func _bind_services() -> void:
 		_initialized = true
 	if Engine.has_singleton("GodotxFirebaseCrashlytics"):
 		_crashlytics = Engine.get_singleton("GodotxFirebaseCrashlytics")
+
+
+func set_user_id(uid: String) -> void:
+	if _analytics != null and _analytics.has_method("set_user_id"):
+		_analytics.set_user_id(uid)
+	if _crashlytics != null and _crashlytics.has_method("set_user_id"):
+		_crashlytics.set_user_id(uid)
+
+
+func set_user_property(prop_name: String, prop_value: String) -> void:
+	if _analytics != null and _analytics.has_method("set_user_property"):
+		_analytics.set_user_property(prop_name, prop_value)
 
 
 func log_event(event_name: String, params: Dictionary = {}) -> void:

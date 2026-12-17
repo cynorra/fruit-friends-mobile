@@ -78,6 +78,7 @@ func _ready() -> void :
 	tree_exiting.connect(func():
 		if Shop.changed.is_connected(_on_shop_changed):
 			Shop.changed.disconnect(_on_shop_changed))
+	Ads.hide_banner()
 	start_level(level_index)
 
 
@@ -369,6 +370,9 @@ func _refresh() -> void :
 		c.queue_redraw()
 	title_label.text = tr("LEVEL") % (level_index + 1)
 	moves_label.text = tr("MOVES") % moves
+	var par: int = int(LevelData.LEVELS[level_index]["par"])
+	var mv_col: Color = Color("#2f7fb5") if moves <= par + 2 else (Color("#e08a00") if moves <= par + 8 else Color("#d94848"))
+	moves_label.add_theme_color_override("font_color", mv_col)
 	tip_label.text = tr(tip_key)
 	hint_badge.text = str(hints) if hints > 0 else "+"
 	hint_badge.add_theme_stylebox_override("normal", _badge_style(Color("#ff3150") if hints > 0 else Color("#22c55e")))
@@ -661,6 +665,7 @@ func _show_win() -> void :
 	_last_win_reward = reward
 	Shop.add_coins(reward)
 	Firebase.log_level_complete(level_index + 1, moves, stars)
+	Backend.request_sync()
 	_update_win_texts()
 	Sfx.vibrate(65)
 	Sfx.play("win", 0.0)
@@ -945,8 +950,14 @@ func _build_ui() -> void :
 	rw.add_child(wci)
 	win_coin_label = _label(44, Color("#ffb800"), Color("#7a4a00"), 10)
 	rw.add_child(win_coin_label)
+	var replay_btn: = _tex_button(Art.BTN_RESTART, 112, func():
+		if not _advancing:
+			start_level(level_index))
+	replay_btn.position = Vector2(126, 466)
+	replay_btn.size = Vector2(112, 112)
+	win_box.add_child(replay_btn)
 	next_btn = _tex_button(Art.BTN_NEXT, 140, _on_next)
-	next_btn.position = Vector2(210, 452)
+	next_btn.position = Vector2(278, 452)
 	next_btn.size = Vector2(140, 140)
 	win_box.add_child(next_btn)
 	win_layer.visible = false

@@ -54,8 +54,8 @@ func _ready() -> void:
 	play.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	play.offset_left = -210
 	play.offset_right = 210
-	play.offset_top = -380
-	play.offset_bottom = -230
+	play.offset_top = -420
+	play.offset_bottom = -270
 	add_child(play)
 	play_label = UiKit.label(58, Color.WHITE, Color("#0b3d1d"), 14)
 	play_label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -68,8 +68,8 @@ func _ready() -> void:
 	level_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	level_btn.offset_left = -170
 	level_btn.offset_right = 170
-	level_btn.offset_top = -465
-	level_btn.offset_bottom = -400
+	level_btn.offset_top = -505
+	level_btn.offset_bottom = -440
 	level_btn.add_theme_font_size_override("font_size", 32)
 	level_btn.add_theme_color_override("font_color", Color.WHITE)
 	level_btn.add_theme_color_override("font_outline_color", Color("#1b2f42"))
@@ -134,14 +134,14 @@ func _ready() -> void:
 	star_lbl = UiKit.label(30, Color("#e08a00"))
 	sh.add_child(star_lbl)
 
-	# Daily Reward button (bottom-right)
+	# Daily Reward button (bottom-right, above adaptive banner safe area)
 	daily_btn = UiKit.tex_button(Art.SHOP_GIFT, Vector2(108, 108), func():
 		UiKit.open_daily_reward(self, refresh_texts))
 	daily_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	daily_btn.offset_left = -138
 	daily_btn.offset_right = -30
-	daily_btn.offset_top = -150
-	daily_btn.offset_bottom = -42
+	daily_btn.offset_top = -255
+	daily_btn.offset_bottom = -147
 	add_child(daily_btn)
 	daily_dot = UiKit.badge(daily_btn, "!")
 	daily_dot.add_theme_stylebox_override("normal", _dot_style())
@@ -163,6 +163,7 @@ func _ready() -> void:
 	add_child(gear)
 	refresh_texts()
 	Sfx.play("chime", 0.1)
+	Ads.show_banner()
 
 
 func _dot_style() -> StyleBoxFlat:
@@ -220,9 +221,11 @@ func _process(delta: float) -> void:
 
 
 func _on_pick_level(idx: int) -> void:
+	Ads.hide_banner()
 	Sfx.set_save("progress", "level", idx)
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
 
 
 func _on_play() -> void:
+	Ads.hide_banner()
 	get_tree().change_scene_to_file("res://scenes/game.tscn")

@@ -1,28 +1,54 @@
 extends Node
 
-# Google AdMob official test unit IDs (replace with production IDs before Play Store release)
-const ANDROID_REWARDED_ID := "ca-app-pub-3940256099942544/5224354917"
-const ANDROID_INTERSTITIAL_ID := "ca-app-pub-3940256099942544/1033173712"
-const IOS_REWARDED_ID := "ca-app-pub-3940256099942544/1712485313"
-const IOS_INTERSTITIAL_ID := "ca-app-pub-3940256099942544/4411468910"
+signal rewarded_ready_changed(ready: bool)
+signal ad_shown(ad_type: String)
 
-const INTERSTITIAL_EVERY_N_LEVELS := 2
-const INTERSTITIAL_MIN_LEVEL := 2
 const RETRY_DELAYS := [5.0, 15.0, 30.0]
 
-var _initialized := false
+var _initialized: bool = false
+var _banner_view: AdView = null
+var _banner_wanted: bool = false
 var _rewarded_ad: RewardedAd = null
 var _interstitial_ad: InterstitialAd = null
-var _levels_since_interstitial := 0
-var _loading_rewarded := false
-var _loading_interstitial := false
-var _rewarded_retries := 0
-var _interstitial_retries := 0
+var _levels_since_interstitial: int = 0
+var _loading_rewarded: bool = false
+var _loading_interstitial: bool = false
+var _rewarded_retries: int = 0
+var _interstitial_retries: int = 0
 
 
 func _ready() -> void:
 	Shop.changed.connect(_on_shop_changed)
 	if not _is_mobile_plugin_available():
+		return
+	_request_consent_then_init()
+
+
+func _request_consent_then_init() -> void:
+	if Engine.has_singleton("PoingGodotAdMobUserMessagingPlatform"):
+		var params := ConsentRequestParameters.new()
+		UserMessagingPlatform.consent_information.update(
+			params,
+			func():
+				if UserMessagingPlatform.consent_information.get_is_consent_form_available():
+					UserMessagingPlatform.load_consent_form(
+						func(form: ConsentForm):
+							if UserMessagingPlatform.consent_information.get_consent_status() == ConsentInformation.ConsentStatus.REQUIRED:
+								form.show(func(_err: FormError): _init_mobile_ads())
+							else:
+								_init_mobile_ads(),
+						func(_err: FormError): _init_mobile_ads()
+					)
+				else:
+					_init_mobile_ads(),
+			func(_err: FormError): _init_mobile_ads()
+		)
+	else:
+		_init_mobile_ads()
+
+
+func _init_mobile_ads() -> void:
+	if _initialized:
 		return
 	var listener := OnInitializationCompleteListener.new()
 	listener.on_initialization_complete = func(_status: InitializationStatus):
@@ -30,25 +56,53 @@ func _ready() -> void:
 		_load_rewarded()
 		if not Shop.has_no_ads():
 			_load_interstitial()
+			if _banner_wanted:
+				show_banner()
 	MobileAds.initialize(listener)
 
 
 func _on_shop_changed() -> void:
-	if Shop.has_no_ads() and _interstitial_ad != null:
-		_interstitial_ad.destroy()
-		_interstitial_ad = null
+	if Shop.has_no_ads():
+		destroy_banner()
+		if _interstitial_ad != null:
+			_interstitial_ad.destroy()
+			_interstitial_ad = null
 
 
 func _is_mobile_plugin_available() -> bool:
 	return (OS.get_name() == "Android" or OS.get_name() == "iOS") and Engine.has_singleton("PoingGodotAdMob")
 
 
-func _rewarded_unit_id() -> String:
-	return IOS_REWARDED_ID if OS.get_name() == "iOS" else ANDROID_REWARDED_ID
+func is_rewarded_ready() -> bool:
+	return _rewarded_ad != null
 
 
-func _interstitial_unit_id() -> String:
-	return IOS_INTERSTITIAL_ID if OS.get_name() == "iOS" else ANDROID_INTERSTITIAL_ID
+func show_banner() -> void:
+	_banner_wanted = true
+	if Shop.has_no_ads() or not _initialized:
+		return
+	if _banner_view != null:
+		_banner_view.show()
+		return
+	var ad_size: AdSize = AdSize.get_current_orientation_anchored_adaptive_banner_ad_size(AdSize.FULL_WIDTH)
+	_banner_view = AdView.new(Config.get_banner_id(), ad_size, AdPosition.BOTTOM)
+	_banner_view.ad_listener.on_ad_loaded = func():
+		if _banner_view != null and _banner_wanted and not Shop.has_no_ads():
+			_banner_view.show()
+	_banner_view.load_ad(AdRequest.new())
+
+
+func hide_banner() -> void:
+	_banner_wanted = false
+	if _banner_view != null:
+		_banner_view.hide()
+
+
+func destroy_banner() -> void:
+	_banner_wanted = false
+	if _banner_view != null:
+		_banner_view.destroy()
+		_banner_view = null
 
 
 func _load_rewarded() -> void:
@@ -60,14 +114,16 @@ func _load_rewarded() -> void:
 		_loading_rewarded = false
 		_rewarded_retries = 0
 		_rewarded_ad = ad
+		rewarded_ready_changed.emit(true)
 	cb.on_ad_failed_to_load = func(_err: LoadAdError):
 		_loading_rewarded = false
 		_rewarded_ad = null
-		var delay: float = RETRY_DELAYS[min(_rewarded_retries, RETRY_DELAYS.size() - 1)]
+		rewarded_ready_changed.emit(false)
+		var delay: float = float(RETRY_DELAYS[mini(_rewarded_retries, RETRY_DELAYS.size() - 1)])
 		_rewarded_retries += 1
 		if is_inside_tree():
 			get_tree().create_timer(delay).timeout.connect(_load_rewarded)
-	RewardedAdLoader.new().load(_rewarded_unit_id(), AdRequest.new(), cb)
+	RewardedAdLoader.new().load(Config.get_rewarded_id(), AdRequest.new(), cb)
 
 
 func _load_interstitial() -> void:
@@ -82,18 +138,19 @@ func _load_interstitial() -> void:
 	cb.on_ad_failed_to_load = func(_err: LoadAdError):
 		_loading_interstitial = false
 		_interstitial_ad = null
-		var delay: float = RETRY_DELAYS[min(_interstitial_retries, RETRY_DELAYS.size() - 1)]
+		var delay: float = float(RETRY_DELAYS[mini(_interstitial_retries, RETRY_DELAYS.size() - 1)])
 		_interstitial_retries += 1
 		if is_inside_tree():
 			get_tree().create_timer(delay).timeout.connect(_load_interstitial)
-	InterstitialAdLoader.new().load(_interstitial_unit_id(), AdRequest.new(), cb)
+	InterstitialAdLoader.new().load(Config.get_interstitial_id(), AdRequest.new(), cb)
 
 
 func show_rewarded(parent: Control, on_rewarded: Callable, on_cancelled: Callable = Callable()) -> void:
 	if _rewarded_ad != null:
-		var ad := _rewarded_ad
+		var ad: RewardedAd = _rewarded_ad
 		_rewarded_ad = null
-		var earned := false
+		rewarded_ready_changed.emit(false)
+		var earned: bool = false
 		var reward_listener := OnUserEarnedRewardListener.new()
 		reward_listener.on_user_earned_reward = func(_item: RewardedItem):
 			earned = true
@@ -101,6 +158,7 @@ func show_rewarded(parent: Control, on_rewarded: Callable, on_cancelled: Callabl
 			ad.destroy()
 			_load_rewarded()
 			if earned:
+				ad_shown.emit("rewarded")
 				Firebase.log_event("ad_rewarded_completed", {"placement": "rewarded"})
 				if on_rewarded.is_valid():
 					on_rewarded.call()
@@ -118,6 +176,7 @@ func show_rewarded(parent: Control, on_rewarded: Callable, on_cancelled: Callabl
 	_load_rewarded()
 	if is_instance_valid(parent):
 		UiKit.fake_rewarded_ad(parent, func():
+			ad_shown.emit("rewarded_fallback")
 			Firebase.log_event("ad_rewarded_completed", {"placement": "fallback"})
 			if on_rewarded.is_valid():
 				on_rewarded.call())
@@ -126,22 +185,23 @@ func show_rewarded(parent: Control, on_rewarded: Callable, on_cancelled: Callabl
 
 
 func on_level_completed(level_number: int, on_done: Callable) -> void:
-	if Shop.has_no_ads() or level_number < INTERSTITIAL_MIN_LEVEL:
+	if Shop.has_no_ads() or level_number < Config.INTERSTITIAL_MIN_LEVEL:
 		if on_done.is_valid():
 			on_done.call()
 		return
 	_levels_since_interstitial += 1
-	if _levels_since_interstitial < INTERSTITIAL_EVERY_N_LEVELS:
+	if _levels_since_interstitial < Config.INTERSTITIAL_EVERY_N_LEVELS:
 		if on_done.is_valid():
 			on_done.call()
 		return
 	if _interstitial_ad != null:
 		_levels_since_interstitial = 0
-		var ad := _interstitial_ad
+		var ad: InterstitialAd = _interstitial_ad
 		_interstitial_ad = null
 		ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = func():
 			ad.destroy()
 			_load_interstitial()
+			ad_shown.emit("interstitial")
 			Firebase.log_event("ad_interstitial_shown", {"level": level_number})
 			if on_done.is_valid():
 				on_done.call()

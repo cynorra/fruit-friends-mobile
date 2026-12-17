@@ -28,9 +28,11 @@ config/icon="res://art/icon/icon_192.png"
 
 [autoload]
 
+Config="*res://scripts/config.gd"
 Sfx="*res://scripts/audio.gd"
 Shop="*res://scripts/shop.gd"
 Firebase="*res://scripts/firebase.gd"
+Backend="*res://scripts/backend.gd"
 Ads="*res://scripts/ads.gd"
 
 [display]
