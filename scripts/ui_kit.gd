@@ -57,7 +57,9 @@ static func badge(parent: Control, text: String, color: = Color("#ff3150")) -> L
 
 
 static func popup_frame(parent: Control, title: String, box_size: = Vector2(560, 640)) -> Control:
-
+	for ch in parent.get_children():
+		if ch.has_meta("box") and not ch.is_queued_for_deletion():
+			ch.queue_free()
 	var layer: = Control.new()
 	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(layer)
@@ -476,7 +478,7 @@ static func open_skins(parent: Control) -> void :
 
 
 static func open_daily_reward(parent: Control, on_claimed: Callable = Callable()) -> void :
-	var layer := popup_frame(parent, tr_("DAILY_REWARD"), Vector2(580, 680))
+	var layer := popup_frame(parent, tr_("DAILY_REWARD"), Vector2(580, 770))
 	var box: Control = layer.get_meta("box")
 	var can_claim := Sfx.can_claim_daily()
 	var streak := Sfx.get_daily_streak()
@@ -487,53 +489,61 @@ static func open_daily_reward(parent: Control, on_claimed: Callable = Callable()
 	ic.texture = Art.SHOP_GIFT
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.size = Vector2(150, 150)
-	ic.position = Vector2(215, 165)
+	ic.size = Vector2(140, 140)
+	ic.position = Vector2(220, 160)
 	box.add_child(ic)
 
 	var day_lbl := label(34, Color("#24394a"))
 	day_lbl.text = tr_("STREAK_DAY") % day_num
-	day_lbl.position = Vector2(40, 325)
-	day_lbl.size = Vector2(500, 48)
+	day_lbl.position = Vector2(40, 310)
+	day_lbl.size = Vector2(500, 46)
 	box.add_child(day_lbl)
 
 	var rew_row := HBoxContainer.new()
 	rew_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rew_row.position = Vector2(90, 380)
-	rew_row.size = Vector2(400, 64)
+	rew_row.position = Vector2(90, 362)
+	rew_row.size = Vector2(400, 62)
 	rew_row.add_theme_constant_override("separation", 10)
 	box.add_child(rew_row)
 	var ci := TextureRect.new()
 	ci.texture = Art.COIN
 	ci.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ci.custom_minimum_size = Vector2(54, 54)
+	ci.custom_minimum_size = Vector2(52, 52)
 	rew_row.add_child(ci)
-	var rl := label(46, Color("#ffb800"), Color("#7a4a00"), 10)
+	var rl := label(44, Color("#ffb800"), Color("#7a4a00"), 10)
 	rl.text = "+%d" % reward
 	rew_row.add_child(rl)
 
 	if can_claim:
-		var claim_btn := _pill_button(tr_("CLAIM"), Color("#22b84f"), 280, func():
+		var claim_btn := _pill_button(tr_("CLAIM"), Color("#22b84f"), 320, func():
 			var got := Sfx.claim_daily()
 			if got > 0:
 				Shop.add_coins(got)
 				Sfx.play("win")
 				Sfx.vibrate(50)
 				Firebase.log_daily_reward(day_num, got)
+				Backend.request_sync()
 				if on_claimed.is_valid():
 					on_claimed.call()
 			layer.queue_free())
-		claim_btn.position = Vector2(150, 465)
+		claim_btn.position = Vector2(130, 442)
 		box.add_child(claim_btn)
 	else:
 		var done_lbl := label(28, Color("#6b8193"))
 		done_lbl.text = tr_("CLAIMED")
-		done_lbl.position = Vector2(40, 475)
-		done_lbl.size = Vector2(500, 48)
+		done_lbl.position = Vector2(40, 452)
+		done_lbl.size = Vector2(500, 46)
 		box.add_child(done_lbl)
 
+	var spin_suffix: String = " ★" if Sfx.can_free_spin() else ""
+	var spin_btn := _pill_button(tr_("LUCKY_SPIN") + spin_suffix, Color("#f59e0b"), 320, func():
+		layer.queue_free()
+		open_lucky_spin(parent, on_claimed))
+	spin_btn.position = Vector2(130, 534)
+	box.add_child(spin_btn)
+
 	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
-	close.position = Vector2(242, 565)
+	close.position = Vector2(242, 650)
 	box.add_child(close)
 
 
@@ -622,18 +632,19 @@ static func open_invite(parent: Control, on_updated: Callable = Callable()) -> v
 	code_lbl.size = Vector2(560, 32)
 	box.add_child(code_lbl)
 
-	var code_str: String = Social.get_invite_code()
-	var code_btn := _pill_button(code_str, Color("#2a8fe0"), 340, func():
-		DisplayServer.clipboard_set(code_str)
-		Sfx.play("chime"))
-	code_btn.position = Vector2(150, 294)
-	box.add_child(code_btn)
-
 	var status := label(24, Color("#1d873b"))
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.position = Vector2(40, 622)
 	status.size = Vector2(560, 48)
 	box.add_child(status)
+
+	var code_str: String = Social.get_invite_code()
+	var code_btn := _pill_button(code_str, Color("#2a8fe0"), 340, func():
+		DisplayServer.clipboard_set(code_str)
+		status.text = tr_("SHARE_COPIED")
+		Sfx.play("chime"))
+	code_btn.position = Vector2(150, 294)
+	box.add_child(code_btn)
 
 	var on_share_done := func(bonus: int):
 		if bonus > 0:
@@ -955,5 +966,151 @@ static func open_star_chest(parent: Control, on_opened: Callable = Callable()) -
 
 	var close := tex_button(Art.BTN_CLOSE, Vector2(92, 92), func(): layer.queue_free())
 	close.position = Vector2(244, 588)
+	box.add_child(close)
+
+
+static func open_lucky_spin(parent: Control, on_won: Callable = Callable()) -> void :
+	var layer := popup_frame(parent, tr_("LUCKY_SPIN"), Vector2(600, 860))
+	var box: Control = layer.get_meta("box")
+
+	var prizes: Array[Dictionary] = [
+		{"kind": "coins", "amount": 30, "label": "+30", "color": Color("#3b82f6")},
+		{"kind": "hints", "amount": 1, "label": "+1 💡", "color": Color("#10b981")},
+		{"kind": "coins", "amount": 60, "label": "+60", "color": Color("#f59e0b")},
+		{"kind": "coins", "amount": 100, "label": "+100", "color": Color("#ec4899")},
+		{"kind": "hints", "amount": 2, "label": "+2 💡", "color": Color("#8b5cf6")},
+		{"kind": "coins", "amount": 200, "label": "+200", "color": Color("#ef4444")},
+	]
+
+	var wheel_center := Vector2(300, 390)
+	var wheel := Control.new()
+	wheel.position = wheel_center
+	wheel.size = Vector2.ZERO
+	box.add_child(wheel)
+
+	var bg_ring := TextureRect.new()
+	bg_ring.texture = Art.SUNBURST
+	bg_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_ring.size = Vector2(380, 380)
+	bg_ring.position = Vector2(-190, -190)
+	bg_ring.modulate = Color(1.0, 0.92, 0.65, 0.85)
+	wheel.add_child(bg_ring)
+
+	var n: int = prizes.size()
+	for i in n:
+		var ang: float = -PI / 2.0 + float(i) * (TAU / float(n))
+		var pos: Vector2 = Vector2(cos(ang), sin(ang)) * 124.0
+		var card := PanelContainer.new()
+		var csb := StyleBoxFlat.new()
+		csb.bg_color = prizes[i]["color"]
+		csb.set_corner_radius_all(26)
+		csb.border_color = Color.WHITE
+		csb.set_border_width_all(4)
+		csb.content_margin_left = 10
+		csb.content_margin_right = 10
+		csb.content_margin_top = 6
+		csb.content_margin_bottom = 6
+		card.add_theme_stylebox_override("panel", csb)
+		card.size = Vector2(106, 54)
+		card.position = pos - card.size / 2.0
+		var pl := label(24, Color.WHITE, Color("#1b2f42"), 6)
+		pl.text = str(prizes[i]["label"])
+		card.add_child(pl)
+		wheel.add_child(card)
+
+	var hub := TextureRect.new()
+	hub.texture = Art.STAR
+	hub.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hub.size = Vector2(74, 74)
+	hub.position = Vector2(-37, -37)
+	wheel.add_child(hub)
+
+	var ptr := label(44, Color("#ff3150"), Color.WHITE, 10)
+	ptr.text = "▼"
+	ptr.position = Vector2(260, 175)
+	ptr.size = Vector2(80, 56)
+	box.add_child(ptr)
+
+	var result_lbl := label(30, Color("#1d873b"))
+	result_lbl.position = Vector2(40, 588)
+	result_lbl.size = Vector2(520, 48)
+	box.add_child(result_lbl)
+
+	var state := {"spinning": false}
+	var btn_holder := Control.new()
+	btn_holder.position = Vector2(0, 646)
+	btn_holder.size = Vector2(600, 90)
+	box.add_child(btn_holder)
+
+	var do_spin: Callable
+	var refresh_btn: Callable
+	var h := {}
+
+	do_spin = func(is_ad: bool):
+		if bool(state["spinning"]):
+			return
+		state["spinning"] = true
+		if is_ad:
+			Sfx.mark_ad_spin_used()
+		else:
+			Sfx.mark_free_spin_used()
+		h["refresh"].call()
+		var win_idx: int = randi() % n
+		var target_deg: float = 360.0 * 5.0 - float(win_idx) * (360.0 / float(n))
+		result_lbl.text = "..."
+		Sfx.play("whoosh")
+		var tw := layer.create_tween()
+		tw.tween_property(wheel, "rotation_degrees", wheel.rotation_degrees + target_deg, 2.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(func():
+			if not is_instance_valid(layer):
+				return
+			state["spinning"] = false
+			var p: Dictionary = prizes[win_idx]
+			if str(p["kind"]) == "coins":
+				Shop.add_coins(int(p["amount"]))
+				result_lbl.text = tr_("SPIN_WON_COINS") % int(p["amount"])
+			else:
+				Shop.add_hints(int(p["amount"]))
+				result_lbl.text = tr_("SPIN_WON_HINTS") % int(p["amount"])
+			Sfx.play("win")
+			Sfx.vibrate(60)
+			Firebase.log_event("lucky_spin_won", {"kind": str(p["kind"]), "amount": int(p["amount"]), "via_ad": is_ad})
+			Backend.request_sync()
+			if on_won.is_valid():
+				on_won.call()
+			h["refresh"].call())
+
+	refresh_btn = func():
+		for ch in btn_holder.get_children():
+			ch.queue_free()
+		if bool(state["spinning"]):
+			return
+		if Sfx.can_free_spin():
+			var sb := _pill_button(tr_("SPIN_FREE"), Color("#22b84f"), 340, func():
+				do_spin.call(false))
+			sb.position = Vector2(130, 0)
+			btn_holder.add_child(sb)
+		elif Sfx.can_ad_spin():
+			var ab := _pill_button(tr_("SPIN_AD"), Color("#f59e0b"), 340, func():
+				Ads.show_rewarded(parent, func():
+					if is_instance_valid(layer):
+						do_spin.call(true)))
+			ab.icon = Art.BTN_AD
+			ab.expand_icon = true
+			ab.add_theme_constant_override("icon_max_width", 42)
+			ab.position = Vector2(130, 0)
+			btn_holder.add_child(ab)
+		else:
+			var dl := label(26, Color("#6b8193"))
+			dl.text = tr_("CLAIMED")
+			dl.position = Vector2(40, 14)
+			dl.size = Vector2(520, 44)
+			btn_holder.add_child(dl)
+
+	h["refresh"] = refresh_btn
+	refresh_btn.call()
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(92, 92), func(): layer.queue_free())
+	close.position = Vector2(254, 748)
 	box.add_child(close)
 

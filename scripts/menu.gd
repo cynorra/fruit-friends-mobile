@@ -264,7 +264,7 @@ func refresh_texts() -> void:
 	if is_instance_valid(star_dot):
 		star_dot.visible = Sfx.can_open_star_chest()
 	if is_instance_valid(daily_dot):
-		daily_dot.visible = Sfx.can_claim_daily()
+		daily_dot.visible = Sfx.can_claim_daily() or Sfx.can_free_spin()
 	if is_instance_valid(mission_dot):
 		mission_dot.visible = Sfx.has_claimable_mission()
 	if is_instance_valid(invite_btn):
@@ -276,7 +276,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	logo.rotation = 0.0
 	logo.scale = Vector2.ONE * (1.0 + sin(_t * 2.0) * 0.012)
-	if is_instance_valid(daily_btn) and Sfx.can_claim_daily():
+	if is_instance_valid(daily_btn) and (Sfx.can_claim_daily() or Sfx.can_free_spin()):
 		daily_btn.scale = Vector2.ONE * (1.0 + absf(sin(_t * 3.5)) * 0.08)
 	elif is_instance_valid(daily_btn):
 		daily_btn.scale = Vector2.ONE

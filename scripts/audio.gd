@@ -269,3 +269,23 @@ func open_star_chest() -> bool:
 	_cfg.set_value("star_chest", "opened", get_star_chests_opened() + 1)
 	_cfg.save(SAVE_PATH)
 	return true
+
+
+func can_free_spin() -> bool:
+	var today: String = Time.get_date_string_from_system()
+	return str(_cfg.get_value("spin", "last_free_date", "")) != today
+
+
+func can_ad_spin() -> bool:
+	var today: String = Time.get_date_string_from_system()
+	return str(_cfg.get_value("spin", "last_ad_date", "")) != today
+
+
+func mark_free_spin_used() -> void:
+	_cfg.set_value("spin", "last_free_date", Time.get_date_string_from_system())
+	_cfg.save(SAVE_PATH)
+
+
+func mark_ad_spin_used() -> void:
+	_cfg.set_value("spin", "last_ad_date", Time.get_date_string_from_system())
+	_cfg.save(SAVE_PATH)

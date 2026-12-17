@@ -104,3 +104,8 @@ STAR_CHEST_DESC,"Collect %d stars to open the chest for +%d coins & +%d hints!",
 OPEN_CHEST,Open Chest!,Sandığı Aç!,Sandığı Aç!,Открыть!,¡Abrir cofre!,Abrir baú!,Truhe öffnen!,Ouvrir !
 CHEST_NEED,%d more stars needed,%d ulduz daha lazımdır,%d yıldız daha gerekli,Нужно ещё %d звёзд,Faltan %d estrellas,Faltam %d estrelas,Noch %d Sterne nötig,Encore %d étoiles
 STATS_BAR,Wins: %d  •  Streak: %d  •  ★ %d  •  Daily: %d,Qələbə: %d  •  Seriya: %d  •  ★ %d  •  Gündəlik: %d,Galibiyet: %d  •  Seri: %d  •  ★ %d  •  Günlük: %d,Побед: %d  •  Серия: %d  •  ★ %d  •  Дня: %d,Victorias: %d  •  Racha: %d  •  ★ %d  •  Diario: %d,Vitórias: %d  •  Seq.: %d  •  ★ %d  •  Diário: %d,Siege: %d  •  Serie: %d  •  ★ %d  •  Tages: %d,Victoires: %d  •  Série: %d  •  ★ %d  •  Défi: %d
+LUCKY_SPIN,Lucky Spin,Şans Çarxı,Şans Çarkı,Колесо удачи,Ruleta de la suerte,Roleta da Sorte,Glücksrad,Roue de la chance
+SPIN_FREE,Spin Free!,Pulsuz Fırlat!,Ücretsiz Çevir!,Крутить!,¡Girar gratis!,Girar grátis!,Gratis drehen!,Tourner !
+SPIN_AD,Bonus Spin,Bonus Fırlat,Bonus Çevir,Бонус-спин,Giro extra,Giro bônus,Bonus-Dreh,Tour bonus
+SPIN_WON_COINS,You won +%d coins!,+%d qızıl qazandın!,+%d altın kazandın!,Выигрыш: +%d монет!,¡Ganaste +%d monedas!,Você ganhou +%d moedas!,+%d Münzen gewonnen!,+%d pièces gagnées !
+SPIN_WON_HINTS,You won +%d hints!,+%d ipucu qazandın!,+%d ipucu kazandın!,Выигрыш: +%d подсказок!,¡Ganaste +%d pistas!,Você ganhou +%d dicas!,+%d Tipps gewonnen!,+%d indices gagnés !

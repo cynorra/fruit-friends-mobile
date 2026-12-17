@@ -4,7 +4,7 @@ Cute fruit-sorting puzzle game built with **Godot 4.8** (`GL Compatibility` rend
 
 - **Package ID:** `com.cynora.fruitfriends`
 - **Store Title (ASO):** `Fruit Friends: Sort Puzzle` (TR: `Fruit Friends: Meyve Sıralama`) — see `store_listing/GOOGLE_PLAY_ASO.md`
-- **Version:** `1.0.22` (`versionCode: 22`)
+- **Version:** `1.0.23` (`versionCode: 23`)
 - **Min / Target SDK:** `24` / `36`
 - **Languages:** EN, TR, AZ, RU, ES, PT, DE, FR
 

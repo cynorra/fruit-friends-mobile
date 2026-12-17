@@ -135,8 +135,8 @@ func start_level(idx: int) -> void :
 	if hint_btn:
 		hint_btn.scale = Vector2.ONE
 	level_index = clampi(idx, 0, LevelData.LEVELS.size() - 1)
-	for c in cells:
-		c.queue_free()
+	for ch in board.get_children():
+		ch.queue_free()
 	cells.clear()
 	history.clear()
 	selected_cell = null
@@ -497,7 +497,13 @@ func _on_undo() -> void :
 		cells[i].sealed = snap["cells"][i]["sealed"]
 	moves = snap["moves"]
 	seals = snap["seals"]
+	_combo = 0
+	_last_seal_move = -10
+	stuck_shown = false
+	_idle_time = 0.0
+	_clear_hint()
 	_select(null)
+	Sfx.play("pop")
 	_set_tip(LevelData.LEVELS[level_index]["tip"])
 	_refresh()
 
