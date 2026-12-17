@@ -3,11 +3,11 @@ extends Node
 # ==============================================================================
 # Fruit Friends - Centralized App, AdMob & Backend Configuration
 # ==============================================================================
-const APP_VERSION := "1.0.23"
+const APP_VERSION := "1.0.24"
 const PACKAGE_NAME := "com.cynora.fruitfriends"
 
-# Set to false and fill PRODUCTION IDs below before Play Store / App Store release
-const USE_TEST_ADS := true
+# Set to true to use Google's official test ad unit IDs during development
+const USE_TEST_ADS := false
 
 # Google official test Ad Unit IDs
 const TEST_ANDROID_BANNER_ID := "ca-app-pub-3940256099942544/9214589741"
@@ -18,10 +18,10 @@ const TEST_IOS_BANNER_ID := "ca-app-pub-3940256099942544/2435281174"
 const TEST_IOS_INTERSTITIAL_ID := "ca-app-pub-3940256099942544/4411468910"
 const TEST_IOS_REWARDED_ID := "ca-app-pub-3940256099942544/1712485313"
 
-# Production Ad Unit IDs (replace with your AdMob Console unit IDs)
-const PROD_ANDROID_BANNER_ID := ""
+# Production Ad Unit IDs (AdMob Console)
+const PROD_ANDROID_BANNER_ID := "ca-app-pub-4674211063760769/4931625292"
 const PROD_ANDROID_INTERSTITIAL_ID := ""
-const PROD_ANDROID_REWARDED_ID := ""
+const PROD_ANDROID_REWARDED_ID := "ca-app-pub-4674211063760769/2967806939"
 
 const PROD_IOS_BANNER_ID := ""
 const PROD_IOS_INTERSTITIAL_ID := ""
@@ -42,21 +42,18 @@ func get_banner_id() -> String:
 	var is_ios: bool = OS.get_name() == "iOS"
 	if USE_TEST_ADS:
 		return TEST_IOS_BANNER_ID if is_ios else TEST_ANDROID_BANNER_ID
-	var prod: String = PROD_IOS_BANNER_ID if is_ios else PROD_ANDROID_BANNER_ID
-	return prod if prod != "" else (TEST_IOS_BANNER_ID if is_ios else TEST_ANDROID_BANNER_ID)
+	return PROD_IOS_BANNER_ID if is_ios else PROD_ANDROID_BANNER_ID
 
 
 func get_interstitial_id() -> String:
 	var is_ios: bool = OS.get_name() == "iOS"
 	if USE_TEST_ADS:
 		return TEST_IOS_INTERSTITIAL_ID if is_ios else TEST_ANDROID_INTERSTITIAL_ID
-	var prod: String = PROD_IOS_INTERSTITIAL_ID if is_ios else PROD_ANDROID_INTERSTITIAL_ID
-	return prod if prod != "" else (TEST_IOS_INTERSTITIAL_ID if is_ios else TEST_ANDROID_INTERSTITIAL_ID)
+	return PROD_IOS_INTERSTITIAL_ID if is_ios else PROD_ANDROID_INTERSTITIAL_ID
 
 
 func get_rewarded_id() -> String:
 	var is_ios: bool = OS.get_name() == "iOS"
 	if USE_TEST_ADS:
 		return TEST_IOS_REWARDED_ID if is_ios else TEST_ANDROID_REWARDED_ID
-	var prod: String = PROD_IOS_REWARDED_ID if is_ios else PROD_ANDROID_REWARDED_ID
-	return prod if prod != "" else (TEST_IOS_REWARDED_ID if is_ios else TEST_ANDROID_REWARDED_ID)
+	return PROD_IOS_REWARDED_ID if is_ios else PROD_ANDROID_REWARDED_ID

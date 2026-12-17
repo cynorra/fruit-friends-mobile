@@ -84,8 +84,11 @@ func show_banner() -> void:
 	if _banner_view != null:
 		_banner_view.show()
 		return
+	var unit_id: String = Config.get_banner_id()
+	if unit_id == "":
+		return
 	var ad_size: AdSize = AdSize.get_current_orientation_anchored_adaptive_banner_ad_size(AdSize.FULL_WIDTH)
-	_banner_view = AdView.new(Config.get_banner_id(), ad_size, AdPosition.BOTTOM)
+	_banner_view = AdView.new(unit_id, ad_size, AdPosition.BOTTOM)
 	_banner_view.ad_listener.on_ad_loaded = func():
 		if _banner_view != null and _banner_wanted and not Shop.has_no_ads():
 			_banner_view.show()
@@ -106,7 +109,8 @@ func destroy_banner() -> void:
 
 
 func _load_rewarded() -> void:
-	if not _initialized or _loading_rewarded or _rewarded_ad != null:
+	var unit_id: String = Config.get_rewarded_id()
+	if not _initialized or _loading_rewarded or _rewarded_ad != null or unit_id == "":
 		return
 	_loading_rewarded = true
 	var cb := RewardedAdLoadCallback.new()
@@ -123,11 +127,12 @@ func _load_rewarded() -> void:
 		_rewarded_retries += 1
 		if is_inside_tree():
 			get_tree().create_timer(delay).timeout.connect(_load_rewarded)
-	RewardedAdLoader.new().load(Config.get_rewarded_id(), AdRequest.new(), cb)
+	RewardedAdLoader.new().load(unit_id, AdRequest.new(), cb)
 
 
 func _load_interstitial() -> void:
-	if not _initialized or _loading_interstitial or _interstitial_ad != null or Shop.has_no_ads():
+	var unit_id: String = Config.get_interstitial_id()
+	if not _initialized or _loading_interstitial or _interstitial_ad != null or Shop.has_no_ads() or unit_id == "":
 		return
 	_loading_interstitial = true
 	var cb := InterstitialAdLoadCallback.new()
@@ -142,7 +147,7 @@ func _load_interstitial() -> void:
 		_interstitial_retries += 1
 		if is_inside_tree():
 			get_tree().create_timer(delay).timeout.connect(_load_interstitial)
-	InterstitialAdLoader.new().load(Config.get_interstitial_id(), AdRequest.new(), cb)
+	InterstitialAdLoader.new().load(unit_id, AdRequest.new(), cb)
 
 
 func show_rewarded(parent: Control, on_rewarded: Callable, on_cancelled: Callable = Callable()) -> void:
@@ -185,7 +190,7 @@ func show_rewarded(parent: Control, on_rewarded: Callable, on_cancelled: Callabl
 
 
 func on_level_completed(level_number: int, on_done: Callable) -> void:
-	if Shop.has_no_ads() or level_number < Config.INTERSTITIAL_MIN_LEVEL:
+	if Shop.has_no_ads() or Config.get_interstitial_id() == "" or level_number < Config.INTERSTITIAL_MIN_LEVEL:
 		if on_done.is_valid():
 			on_done.call()
 		return
