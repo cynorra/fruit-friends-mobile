@@ -120,13 +120,13 @@ func get_total_stars() -> int:
 
 
 func get_max_unlocked_level() -> int:
-	var cur := int(_cfg.get_value("progress", "level", 0))
-	var mx := int(_cfg.get_value("progress", "max_level", cur))
-	return max(cur, mx)
+	var cur: int = int(_cfg.get_value("progress", "level", 0))
+	var mx: int = int(_cfg.get_value("progress", "max_level", cur))
+	return maxi(cur, mx)
 
 
 func set_progress(current_idx: int) -> void:
-	var mx := max(get_max_unlocked_level(), current_idx)
+	var mx: int = maxi(get_max_unlocked_level(), current_idx)
 	_cfg.set_value("progress", "level", current_idx)
 	_cfg.set_value("progress", "max_level", mx)
 	_cfg.save(SAVE_PATH)
