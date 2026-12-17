@@ -3,7 +3,7 @@ extends Node
 # ==============================================================================
 # Fruit Friends - Centralized App, AdMob & Backend Configuration
 # ==============================================================================
-const APP_VERSION := "1.0.25"
+const APP_VERSION := "1.0.26"
 const PACKAGE_NAME := "com.cynora.fruitfriends"
 
 # Set to true to use Google's official test ad unit IDs during development

@@ -729,34 +729,116 @@ static func open_invite(parent: Control, on_updated: Callable = Callable()) -> v
 	box.add_child(close)
 
 
-static func open_rate_us(parent: Control) -> void :
-	var layer := popup_frame(parent, tr_("RATE_US"), Vector2(580, 740))
+static func open_share_win(parent: Control, msg: String, on_bonus: Callable = Callable()) -> void :
+	var layer := popup_frame(parent, tr_("SHARE_SCORE"), Vector2(600, 560))
 	var box: Control = layer.get_meta("box")
+
+	var status := label(23, Color("#1d873b"))
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.text = (tr_("INVITE_DESC") % [Social.SHARE_DAILY_REWARD, Social.REFERRAL_REWARD_COINS]) if Social.can_claim_share_bonus() else tr_("SHARE_CHALLENGE")
+	status.position = Vector2(36, 158)
+	status.size = Vector2(528, 66)
+	box.add_child(status)
+
+	var on_done := func(bonus: int):
+		if bonus > 0:
+			status.text = tr_("SHARE_BONUS_GOT") % bonus
+			Sfx.play("win")
+			Sfx.vibrate(45)
+			if on_bonus.is_valid():
+				on_bonus.call(bonus)
+		else:
+			status.text = tr_("SHARE_COPIED")
+			Sfx.play("chime")
+
+	var wa_btn := _pill_button("WhatsApp", Color("#25d366"), 248, func():
+		on_done.call(Social.share_to_whatsapp(msg)))
+	wa_btn.position = Vector2(40, 240)
+	box.add_child(wa_btn)
+
+	var tg_btn := _pill_button("Telegram", Color("#229ed9"), 248, func():
+		on_done.call(Social.share_to_telegram(msg)))
+	tg_btn.position = Vector2(312, 240)
+	box.add_child(tg_btn)
+
+	var x_btn := _pill_button("X / Twitter", Color("#1f2937"), 248, func():
+		on_done.call(Social.share_to_x(msg)))
+	x_btn.position = Vector2(40, 336)
+	box.add_child(x_btn)
+
+	var cp_btn := _pill_button(tr_("COPY_LINK"), Color("#f59e0b"), 248, func():
+		on_done.call(Social.copy_share_text(msg)))
+	cp_btn.position = Vector2(312, 336)
+	box.add_child(cp_btn)
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(92, 92), func(): layer.queue_free())
+	close.position = Vector2(254, 444)
+	box.add_child(close)
+
+
+static func open_rate_us(parent: Control) -> void :
+	var layer := popup_frame(parent, tr_("RATE_US"), Vector2(590, 820))
+	var box: Control = layer.get_meta("box")
+
+	# Warm rotating sunburst behind mascot
+	var burst := TextureRect.new()
+	burst.texture = Art.SUNBURST
+	burst.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	burst.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	burst.size = Vector2(210, 210)
+	burst.pivot_offset = Vector2(105, 105)
+	burst.position = Vector2(190, 114)
+	burst.modulate = Color(1.0, 0.9, 0.4, 0.45)
+	box.add_child(burst)
+	var bt := layer.create_tween().set_loops()
+	bt.tween_property(burst, "rotation", TAU, 14.0).from(0.0)
+
+	# Cute bouncing fruit mascot
 	var fruit_ic := TextureRect.new()
 	fruit_ic.texture = Art.ITEMS[1]
 	fruit_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fruit_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	fruit_ic.size = Vector2(110, 110)
-	fruit_ic.position = Vector2(235, 162)
+	fruit_ic.size = Vector2(114, 114)
+	fruit_ic.pivot_offset = Vector2(57, 57)
+	fruit_ic.position = Vector2(238, 162)
 	box.add_child(fruit_ic)
+	var ft := layer.create_tween().set_loops()
+	ft.tween_property(fruit_ic, "position:y", 152.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	ft.tween_property(fruit_ic, "position:y", 164.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-	var msg := label(26, Color("#2f4858"))
+	# Animated 5 Golden Stars row (purely decorative, policy-compliant)
+	for i in 5:
+		var st := TextureRect.new()
+		st.texture = Art.STAR
+		st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		st.size = Vector2(68, 68)
+		st.pivot_offset = Vector2(34, 34)
+		st.position = Vector2(101 + i * 80, 286)
+		st.scale = Vector2.ZERO
+		box.add_child(st)
+		var st_tw := layer.create_tween()
+		st_tw.tween_interval(0.06 + i * 0.08)
+		st_tw.tween_property(st, "scale", Vector2(1.12, 1.12), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		st_tw.tween_property(st, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_SINE)
+
+	var msg := label(25, Color("#2f4858"))
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg.text = tr_("RATE_DESC")
-	msg.position = Vector2(40, 278)
-	msg.size = Vector2(500, 132)
+	msg.position = Vector2(40, 366)
+	msg.size = Vector2(510, 134)
 	box.add_child(msg)
 
-	var rb := _pill_button(tr_("RATE_NOW"), Color("#22b84f"), 380, func():
+	var rb := _pill_button("★  " + tr_("RATE_NOW"), Color("#22b84f"), 400, func():
 		Social.open_store_rating()
 		layer.queue_free())
-	rb.position = Vector2(100, 424)
+	rb.position = Vector2(95, 510)
 	box.add_child(rb)
 
-	var lb := _pill_button(tr_("RATE_LATER"), Color("#6495c4"), 380, func():
+	var lb := _pill_button(tr_("RATE_LATER"), Color("#6495c4"), 400, func():
 		Social.defer_rate_prompt()
 		layer.queue_free())
-	lb.position = Vector2(100, 514)
+	lb.position = Vector2(95, 600)
 	box.add_child(lb)
 
 	var nb := Button.new()
@@ -765,7 +847,7 @@ static func open_rate_us(parent: Control) -> void :
 	nb.text = tr_("RATE_NEVER")
 	nb.add_theme_font_size_override("font_size", 22)
 	nb.add_theme_color_override("font_color", Color("#7c91a3"))
-	nb.position = Vector2(90, 598)
+	nb.position = Vector2(95, 684)
 	nb.size = Vector2(400, 38)
 	nb.pressed.connect(func():
 		Sfx.play("click")
@@ -776,7 +858,7 @@ static func open_rate_us(parent: Control) -> void :
 	var close := tex_button(Art.BTN_CLOSE, Vector2(90, 90), func():
 		Social.defer_rate_prompt()
 		layer.queue_free())
-	close.position = Vector2(245, 646)
+	close.position = Vector2(250, 728)
 	box.add_child(close)
 
 

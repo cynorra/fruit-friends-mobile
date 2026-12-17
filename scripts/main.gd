@@ -1075,10 +1075,8 @@ func _build_ui() -> void :
 	win_box.add_child(next_btn)
 	share_win_btn = UiKit._pill_button(tr("SHARE_SCORE"), Color("#ec4899"), 154, func():
 		var msg: String = Social.build_win_share_message(level_index + 1, _last_win_stars, moves, Sfx.get_win_streak(), is_daily_challenge)
-		var bonus: int = Social.share_to_whatsapp(msg)
-		if bonus > 0:
-			_float_text(get_viewport_rect().size / 2.0, "+%d" % bonus, Color("#ffd21f"))
-			Sfx.play("win"))
+		UiKit.open_share_win(ui_root, msg, func(bonus: int):
+			_float_text(get_viewport_rect().size / 2.0, "+%d" % bonus, Color("#ffd21f"))))
 	share_win_btn.position = Vector2(368, 484)
 	share_win_btn.custom_minimum_size = Vector2(154, 72)
 	win_box.add_child(share_win_btn)

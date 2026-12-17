@@ -127,6 +127,8 @@ const RATE_COOLDOWN_SECONDS := 259200 # 3 days
 
 
 func should_prompt_rate_on_launch() -> bool:
+	if Sfx.get_max_unlocked_level() < 2:
+		return false
 	if bool(Sfx.get_save("social", "rated", false)):
 		return false
 	if bool(Sfx.get_save("social", "rate_never", false)):
