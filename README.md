@@ -4,7 +4,7 @@ Cute fruit-sorting puzzle game built with **Godot 4.8** (`GL Compatibility` rend
 
 - **Package ID:** `com.cynora.fruitfriends`
 - **Store Title (ASO):** `Fruit Friends: Sort Puzzle` (TR: `Fruit Friends: Meyve Sıralama`) — see `store_listing/GOOGLE_PLAY_ASO.md`
-- **Version:** `1.0.24` (`versionCode: 24`)
+- **Version:** `1.0.25` (`versionCode: 25`)
 - **Min / Target SDK:** `24` / `36`
 - **Languages:** EN, TR, AZ, RU, ES, PT, DE, FR
 
@@ -16,7 +16,7 @@ Cute fruit-sorting puzzle game built with **Godot 4.8** (`GL Compatibility` rend
 2. **Google AdMob** (`addons/admob` — Poing Studios v5.1.0 + Android v4.8.0 binaries)
    - Managed via `Ads` autoload (`scripts/ads.gd`).
    - Rewarded ads for extra box and hints; interstitial ads between levels (disabled automatically when `no_ads` is owned).
-   - Configured with production Android AdMob App ID (`project.godot`), Banner and Rewarded Ad Unit IDs (`scripts/config.gd`, `USE_TEST_ADS = false`). Interstitial ads are disabled until a production Interstitial Ad Unit ID is set in `scripts/config.gd`.
+   - Configured with production Android AdMob App ID (`project.godot`), Banner, Interstitial, and Rewarded Ad Unit IDs (`scripts/config.gd`, `USE_TEST_ADS = false`).
 3. **Firebase** (`addons/godotx_firebase_*` — Core, Analytics, Crashlytics)
    - Managed via `Firebase` autoload (`scripts/firebase.gd`).
    - Tracks `level_start`, `level_end`, `in_app_purchase`, `ad_rewarded_completed`, and `ad_interstitial_shown`.

@@ -3,7 +3,7 @@ extends Node
 # ==============================================================================
 # Fruit Friends - Centralized App, AdMob & Backend Configuration
 # ==============================================================================
-const APP_VERSION := "1.0.24"
+const APP_VERSION := "1.0.25"
 const PACKAGE_NAME := "com.cynora.fruitfriends"
 
 # Set to true to use Google's official test ad unit IDs during development
@@ -20,7 +20,7 @@ const TEST_IOS_REWARDED_ID := "ca-app-pub-3940256099942544/1712485313"
 
 # Production Ad Unit IDs (AdMob Console)
 const PROD_ANDROID_BANNER_ID := "ca-app-pub-4674211063760769/4931625292"
-const PROD_ANDROID_INTERSTITIAL_ID := ""
+const PROD_ANDROID_INTERSTITIAL_ID := "ca-app-pub-4674211063760769/4126130888"
 const PROD_ANDROID_REWARDED_ID := "ca-app-pub-4674211063760769/2967806939"
 
 const PROD_IOS_BANNER_ID := ""
