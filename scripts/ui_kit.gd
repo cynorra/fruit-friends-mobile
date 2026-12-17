@@ -144,8 +144,13 @@ static func open_settings(parent: Control, on_change: = Callable()) -> void :
 	box.add_child(close)
 	var rate_btn := _pill_button("★ " + tr_("RATE_US"), Color("#f59e0b"), 240, func():
 		Social.open_store_rating())
-	rate_btn.position = Vector2(160, 545)
+	rate_btn.position = Vector2(160, 530)
 	box.add_child(rate_btn)
+	var ver_lbl := label(20, Color("#7c91a3"))
+	ver_lbl.text = "v%s  •  %s" % [Config.APP_VERSION, Social.get_invite_code()]
+	ver_lbl.position = Vector2(40, 610)
+	ver_lbl.size = Vector2(480, 28)
+	box.add_child(ver_lbl)
 
 
 static func tr_(key: String) -> String:

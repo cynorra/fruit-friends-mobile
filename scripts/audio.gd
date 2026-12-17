@@ -28,6 +28,7 @@ var _cfg: ConfigFile = ConfigFile.new()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().set_auto_accept_quit(false)
+	get_tree().set_quit_on_go_back(false)
 	if _cfg.load(SAVE_PATH) == OK:
 		music_on = bool(_cfg.get_value("settings", "music", true))
 		sound_on = bool(_cfg.get_value("settings", "sound", true))
@@ -189,6 +190,7 @@ func get_missions() -> Array[Dictionary]:
 		{"id": "lvl_10", "title": "MIS_LVL_10", "cur": get_max_unlocked_level() + 1, "goal": 10, "reward": 150},
 		{"id": "daily_3", "title": "MIS_DAILY_3", "cur": get_daily_streak(), "goal": 3, "reward": 200},
 		{"id": "share_1", "title": "MIS_SHARE_1", "cur": get_stat("shares"), "goal": 1, "reward": 100},
+		{"id": "dchal_1", "title": "MIS_DCHAL_1", "cur": get_daily_challenge_wins(), "goal": 1, "reward": 150},
 	]
 	for m in defs:
 		var mid: String = str(m["id"])
@@ -210,3 +212,34 @@ func claim_mission(mid: String) -> int:
 			_cfg.save(SAVE_PATH)
 			return int(m["reward"])
 	return 0
+
+
+var pending_daily_challenge: bool = false
+
+
+func is_daily_challenge_done_today() -> bool:
+	var today: String = Time.get_date_string_from_system()
+	return str(_cfg.get_value("daily_challenge", "last_date", "")) == today
+
+
+func get_daily_challenge_wins() -> int:
+	return int(_cfg.get_value("daily_challenge", "wins", 0))
+
+
+func get_daily_challenge_level_index(total_levels: int) -> int:
+	var today: String = Time.get_date_string_from_system()
+	var h: int = absi(today.hash())
+	var min_idx: int = mini(5, maxi(0, total_levels - 1))
+	var span: int = maxi(1, total_levels - min_idx)
+	return min_idx + (h % span)
+
+
+func complete_daily_challenge() -> bool:
+	if is_daily_challenge_done_today():
+		return false
+	var today: String = Time.get_date_string_from_system()
+	var wins: int = get_daily_challenge_wins() + 1
+	_cfg.set_value("daily_challenge", "last_date", today)
+	_cfg.set_value("daily_challenge", "wins", wins)
+	_cfg.save(SAVE_PATH)
+	return true

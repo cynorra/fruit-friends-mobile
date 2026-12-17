@@ -3,6 +3,7 @@ extends Control
 var logo: TextureRect
 var play_label: Label
 var level_btn: Button
+var daily_chal_btn: Button
 var coin_btn: Button
 var star_lbl: Label
 var daily_btn: TextureButton
@@ -65,20 +66,20 @@ func _ready() -> void:
 	play_label.offset_top = -14
 	play.add_child(play_label)
 
-	# Clickable Level pill that opens Level Selector
+	# Clickable Level pill (left) + Daily Challenge pill (right) above PLAY
 	level_btn = Button.new()
 	level_btn.focus_mode = Control.FOCUS_NONE
 	level_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	level_btn.offset_left = -170
-	level_btn.offset_right = 170
+	level_btn.offset_left = -310
+	level_btn.offset_right = -10
 	level_btn.offset_top = -505
 	level_btn.offset_bottom = -440
-	level_btn.add_theme_font_size_override("font_size", 32)
+	level_btn.add_theme_font_size_override("font_size", 28)
 	level_btn.add_theme_color_override("font_color", Color.WHITE)
 	level_btn.add_theme_color_override("font_outline_color", Color("#1b2f42"))
-	level_btn.add_theme_constant_override("outline_size", 10)
+	level_btn.add_theme_constant_override("outline_size", 9)
 	var lsb := StyleBoxFlat.new()
-	lsb.bg_color = Color(0.16, 0.56, 0.88, 0.9)
+	lsb.bg_color = Color(0.16, 0.56, 0.88, 0.92)
 	lsb.set_corner_radius_all(32)
 	lsb.border_color = Color.WHITE
 	lsb.set_border_width_all(4)
@@ -88,6 +89,31 @@ func _ready() -> void:
 		Sfx.play("click")
 		UiKit.open_level_select(self, _on_pick_level))
 	add_child(level_btn)
+
+	daily_chal_btn = Button.new()
+	daily_chal_btn.focus_mode = Control.FOCUS_NONE
+	daily_chal_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	daily_chal_btn.offset_left = 10
+	daily_chal_btn.offset_right = 310
+	daily_chal_btn.offset_top = -505
+	daily_chal_btn.offset_bottom = -440
+	daily_chal_btn.add_theme_font_size_override("font_size", 26)
+	daily_chal_btn.add_theme_color_override("font_color", Color.WHITE)
+	daily_chal_btn.add_theme_color_override("font_outline_color", Color("#7a4a00"))
+	daily_chal_btn.add_theme_constant_override("outline_size", 9)
+	var dcsb := StyleBoxFlat.new()
+	dcsb.bg_color = Color("#f59e0b")
+	dcsb.set_corner_radius_all(32)
+	dcsb.border_color = Color.WHITE
+	dcsb.set_border_width_all(4)
+	for st in ["normal", "hover", "pressed"]:
+		daily_chal_btn.add_theme_stylebox_override(st, dcsb)
+	daily_chal_btn.pressed.connect(func():
+		Sfx.play("click")
+		Ads.hide_banner()
+		Sfx.pending_daily_challenge = true
+		get_tree().change_scene_to_file("res://scenes/game.tscn"))
+	add_child(daily_chal_btn)
 
 	# Top-left Coins pill
 	var shop_btn := Button.new()
@@ -217,6 +243,9 @@ func refresh_texts() -> void:
 		return
 	play_label.text = tr("PLAY")
 	level_btn.text = (tr("LEVEL") % (int(Sfx.get_save("progress", "level", 0)) + 1)) + "  ▾"
+	if is_instance_valid(daily_chal_btn):
+		var done_mark: String = "✓ " if Sfx.is_daily_challenge_done_today() else "★ "
+		daily_chal_btn.text = done_mark + tr("DAILY_CHAL")
 	coin_btn.text = "%d  +" % Shop.coins()
 	star_lbl.text = str(Sfx.get_total_stars())
 	if is_instance_valid(daily_dot):
@@ -256,10 +285,12 @@ func _process(delta: float) -> void:
 
 func _on_pick_level(idx: int) -> void:
 	Ads.hide_banner()
+	Sfx.pending_daily_challenge = false
 	Sfx.set_save("progress", "level", idx)
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
 
 
 func _on_play() -> void:
 	Ads.hide_banner()
+	Sfx.pending_daily_challenge = false
 	get_tree().change_scene_to_file("res://scenes/game.tscn")

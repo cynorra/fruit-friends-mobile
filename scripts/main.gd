@@ -24,6 +24,8 @@ var _last_win_reward: = 0
 var _last_win_streak_bonus: = 0
 var _double_claimed: = false
 var _idle_time: = 0.0
+var is_daily_challenge: bool = false
+var hud_stars: Array[TextureRect] = []
 var double_btn: Button
 var share_win_btn: Button
 
@@ -76,7 +78,13 @@ func _ready() -> void :
 	add_child(blink_timer)
 	blink_timer.start()
 	get_viewport().size_changed.connect(_layout)
-	level_index = int(Sfx.get_save("progress", "level", 0))
+	if Sfx.pending_daily_challenge:
+		Sfx.pending_daily_challenge = false
+		is_daily_challenge = true
+		level_index = Sfx.get_daily_challenge_level_index(LevelData.LEVELS.size())
+	else:
+		is_daily_challenge = false
+		level_index = int(Sfx.get_save("progress", "level", 0))
 	hints = Shop.hints()
 	coins = Shop.coins()
 	Shop.changed.connect(_on_shop_changed)
@@ -382,11 +390,14 @@ func _refresh() -> void :
 		c.seals_now = seals
 		c.moves_now = moves
 		c.queue_redraw()
-	title_label.text = tr("LEVEL") % (level_index + 1)
+	title_label.text = tr("DAILY_CHAL") if is_daily_challenge else (tr("LEVEL") % (level_index + 1))
 	moves_label.text = tr("MOVES") % moves
 	var par: int = int(LevelData.LEVELS[level_index]["par"])
-	var mv_col: Color = Color("#2f7fb5") if moves <= par + 2 else (Color("#e08a00") if moves <= par + 8 else Color("#d94848"))
+	var live_stars: int = 3 if moves <= par + 2 else (2 if moves <= par + 8 else 1)
+	var mv_col: Color = Color("#2f7fb5") if live_stars == 3 else (Color("#e08a00") if live_stars == 2 else Color("#d94848"))
 	moves_label.add_theme_color_override("font_color", mv_col)
+	for i in hud_stars.size():
+		hud_stars[i].texture = Art.STAR if i < live_stars else Art.STAR_EMPTY
 	tip_label.text = tr(tip_key)
 	hint_badge.text = str(hints) if hints > 0 else "+"
 	hint_badge.add_theme_stylebox_override("normal", _badge_style(Color("#ff3150") if hints > 0 else Color("#22c55e")))
@@ -663,8 +674,9 @@ func _on_hint() -> void :
 
 func _update_win_texts() -> void :
 	var last: bool = level_index >= LevelData.LEVELS.size() - 1
-	win_title.text = tr("WIN_TITLE")
-	var sub: String = (tr("WIN_ALL") if last else tr("WIN_LEVEL") % (level_index + 1)) + "\n" + tr("MOVES") % moves
+	win_title.text = tr("DAILY_CHAL_WIN") if is_daily_challenge else tr("WIN_TITLE")
+	var lvl_txt: String = (tr("DAILY_CHAL") + " • " + Time.get_date_string_from_system()) if is_daily_challenge else (tr("WIN_ALL") if last else tr("WIN_LEVEL") % (level_index + 1))
+	var sub: String = lvl_txt + "\n" + tr("MOVES") % moves
 	if _last_win_streak_bonus > 0:
 		sub += "  •  " + (tr("STREAK_BONUS") % _last_win_streak_bonus)
 	win_label.text = sub
@@ -681,20 +693,27 @@ func _show_win() -> void :
 	var stars: = 3 if moves <= par + 2 else (2 if moves <= par + 8 else 1)
 	_last_win_stars = stars
 	Sfx.add_stat("wins", 1)
-	var streak: int = Sfx.get_win_streak() + 1
-	Sfx.set_win_streak(streak)
-	var streak_bonus: int = mini((streak - 1) * 5, 25)
-	_last_win_streak_bonus = streak_bonus
-	Sfx.set_level_stars(level_index, stars)
-	_save_progress(0 if last else level_index + 1)
-	var reward: int = 10 + stars * 5 + streak_bonus
+	var reward: int = 10 + stars * 5
+	if is_daily_challenge:
+		_last_win_streak_bonus = 0
+		if Sfx.complete_daily_challenge():
+			reward = 150
+		Firebase.log_event("daily_challenge_completed", {"date": Time.get_date_string_from_system(), "moves": moves, "stars": stars})
+	else:
+		var streak: int = Sfx.get_win_streak() + 1
+		Sfx.set_win_streak(streak)
+		var streak_bonus: int = mini((streak - 1) * 5, 25)
+		_last_win_streak_bonus = streak_bonus
+		Sfx.set_level_stars(level_index, stars)
+		_save_progress(0 if last else level_index + 1)
+		reward += streak_bonus
+		Firebase.log_level_complete(level_index + 1, moves, stars)
 	_last_win_reward = reward
 	_double_claimed = false
 	if double_btn:
 		double_btn.visible = true
 		double_btn.disabled = false
 	Shop.add_coins(reward)
-	Firebase.log_level_complete(level_index + 1, moves, stars)
 	Backend.request_sync()
 	_update_win_texts()
 	if Social.should_prompt_rate(level_index + 1):
@@ -728,6 +747,11 @@ func _on_next() -> void :
 	if _advancing:
 		return
 	_advancing = true
+	if is_daily_challenge:
+		Ads.on_level_completed(level_index + 1, func():
+			if is_inside_tree():
+				get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+		return
 	var last: bool = level_index >= LevelData.LEVELS.size() - 1
 	var next_idx: int = 0 if last else level_index + 1
 	Ads.on_level_completed(level_index + 1, func():
@@ -855,8 +879,27 @@ func _build_ui() -> void :
 	mp.add_theme_stylebox_override("panel", _pill(Color(1, 1, 1, 0.92)))
 	mp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(mp)
-	moves_label = _label(30, Color("#2f7fb5"), Color.WHITE, 0)
-	mp.add_child(moves_label)
+	var mh: = HBoxContainer.new()
+	mh.alignment = BoxContainer.ALIGNMENT_CENTER
+	mh.add_theme_constant_override("separation", 8)
+	mh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mp.add_child(mh)
+	moves_label = _label(28, Color("#2f7fb5"), Color.WHITE, 0)
+	mh.add_child(moves_label)
+	var sh: = HBoxContainer.new()
+	sh.alignment = BoxContainer.ALIGNMENT_CENTER
+	sh.add_theme_constant_override("separation", 2)
+	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mh.add_child(sh)
+	hud_stars.clear()
+	for i in 3:
+		var hs: = TextureRect.new()
+		hs.texture = Art.STAR
+		hs.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hs.custom_minimum_size = Vector2(26, 26)
+		hs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sh.add_child(hs)
+		hud_stars.append(hs)
 	tip_panel = PanelContainer.new()
 	tip_panel.add_theme_stylebox_override("panel", _pill(Color(1, 1, 1, 0.88)))
 	tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1020,7 +1063,7 @@ func _build_ui() -> void :
 	next_btn.size = Vector2(136, 136)
 	win_box.add_child(next_btn)
 	share_win_btn = UiKit._pill_button(tr("SHARE_SCORE"), Color("#ec4899"), 154, func():
-		var msg: String = Social.build_win_share_message(level_index + 1, _last_win_stars, moves, Sfx.get_win_streak())
+		var msg: String = Social.build_win_share_message(level_index + 1, _last_win_stars, moves, Sfx.get_win_streak(), is_daily_challenge)
 		var bonus: int = Social.share_to_whatsapp(msg)
 		if bonus > 0:
 			_float_text(get_viewport_rect().size / 2.0, "+%d" % bonus, Color("#ffd21f"))

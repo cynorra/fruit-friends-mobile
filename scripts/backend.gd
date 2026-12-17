@@ -67,6 +67,7 @@ func build_profile_payload() -> Dictionary:
 		"invite_code": str(Sfx.get_save("social", "invite_code", "")),
 		"redeemed_code": str(Sfx.get_save("social", "redeemed_code", "")),
 		"shares": Sfx.get_stat("shares"),
+		"daily_challenge_wins": Sfx.get_daily_challenge_wins(),
 		"updated_at": int(Time.get_unix_time_from_system()),
 	}
 

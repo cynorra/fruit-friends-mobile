@@ -36,13 +36,14 @@ func build_invite_message() -> String:
 	return (TranslationServer.translate("INVITE_SHARE_MSG") % [code, url])
 
 
-func build_win_share_message(level_num: int, stars: int, moves: int, streak: int) -> String:
+func build_win_share_message(level_num: int, stars: int, moves: int, streak: int, is_daily: bool = false) -> String:
 	var star_str: String = ""
 	for i in 3:
 		star_str += "⭐" if i < stars else "☆"
 	var url: String = get_store_url(true)
+	var header: String = ("📅 %s (%s)" % [TranslationServer.translate("DAILY_CHAL"), Time.get_date_string_from_system()]) if is_daily else (TranslationServer.translate("LEVEL") % level_num)
 	var msg: String = "🍓 Fruit Friends: Sort Puzzle\n🏆 %s — %s (%s)\n" % [
-		TranslationServer.translate("LEVEL") % level_num,
+		header,
 		star_str,
 		TranslationServer.translate("MOVES") % moves,
 	]
