@@ -51,20 +51,20 @@ func _ready() -> void:
 		_music.play()
 
 
-func play(sound_name: String, pitch_spread := 0.08, volume_db := 0.0) -> void:
+func play(sound_name: String, pitch_spread := 0.08, volume_db := 0.0, base_pitch := 1.0) -> void:
 	if not sound_on or not SOUNDS.has(sound_name):
 		return
 	for p in _pool:
 		if not p.playing:
 			p.stream = SOUNDS[sound_name]
-			p.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
+			p.pitch_scale = base_pitch + randf_range(-pitch_spread, pitch_spread)
 			p.volume_db = volume_db
 			p.play()
 			return
 	# If all players are busy, reuse the first one so rapid sounds are never silently dropped
 	var fallback := _pool[0]
 	fallback.stream = SOUNDS[sound_name]
-	fallback.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
+	fallback.pitch_scale = base_pitch + randf_range(-pitch_spread, pitch_spread)
 	fallback.volume_db = volume_db
 	fallback.play()
 
@@ -241,5 +241,31 @@ func complete_daily_challenge() -> bool:
 	var wins: int = get_daily_challenge_wins() + 1
 	_cfg.set_value("daily_challenge", "last_date", today)
 	_cfg.set_value("daily_challenge", "wins", wins)
+	_cfg.save(SAVE_PATH)
+	return true
+
+
+const STAR_CHEST_STEP := 15
+const STAR_CHEST_COINS := 200
+const STAR_CHEST_HINTS := 2
+
+
+func get_star_chests_opened() -> int:
+	return int(_cfg.get_value("star_chest", "opened", 0))
+
+
+func get_star_chest_progress() -> int:
+	var spent: int = get_star_chests_opened() * STAR_CHEST_STEP
+	return maxi(0, get_total_stars() - spent)
+
+
+func can_open_star_chest() -> bool:
+	return get_star_chest_progress() >= STAR_CHEST_STEP
+
+
+func open_star_chest() -> bool:
+	if not can_open_star_chest():
+		return false
+	_cfg.set_value("star_chest", "opened", get_star_chests_opened() + 1)
 	_cfg.save(SAVE_PATH)
 	return true

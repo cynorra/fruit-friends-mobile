@@ -255,6 +255,11 @@ func _select(cell: HiveCell) -> void :
 	if cell:
 		cell.selected = true
 		cell.queue_redraw()
+	for c in cells:
+		var glow: bool = cell != null and can_move(cell, c)
+		if c.target_glow != glow:
+			c.target_glow = glow
+			c.queue_redraw()
 
 
 func can_move(a: HiveCell, b: HiveCell) -> bool:
@@ -332,7 +337,7 @@ func _after_move(b: HiveCell) -> void :
 			Shop.add_coins(bonus)
 			_float_text(b.position + Vector2(0, -140), (tr("COMBO") % _combo) + " +%d" % bonus, Color("#ffd21f"))
 		Sfx.vibrate(40)
-		Sfx.play("seal", 0.0)
+		Sfx.play("seal", 0.0, 0.0, 1.0 + minf(float(seals - 1) * 0.06, 0.36))
 		get_tree().create_timer(0.25).timeout.connect( func(): Sfx.play("chime", 0.15))
 		b.scale = Vector2(1.12, 1.12)
 		create_tween().tween_property(b, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK)

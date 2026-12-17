@@ -7,7 +7,8 @@ var play_label: Label
 var level_btn: Button
 var daily_chal_btn: Button
 var coin_btn: Button
-var star_lbl: Label
+var star_btn: Button
+var star_dot: Control
 var daily_btn: TextureButton
 var daily_dot: Control
 var mission_btn: TextureButton
@@ -140,30 +141,29 @@ func _ready() -> void:
 	add_child(shop_btn)
 	coin_btn = shop_btn
 
-	# Total Stars pill next to Coins
-	var star_panel := PanelContainer.new()
+	# Clickable Total Stars / Star Chest pill next to Coins
+	star_btn = Button.new()
+	star_btn.focus_mode = Control.FOCUS_NONE
+	star_btn.icon = Art.STAR
+	star_btn.expand_icon = true
+	star_btn.add_theme_constant_override("icon_max_width", 42)
+	star_btn.add_theme_font_size_override("font_size", 30)
+	star_btn.add_theme_color_override("font_color", Color("#e08a00"))
 	var stsb := StyleBoxFlat.new()
 	stsb.bg_color = Color(1, 1, 1, 0.92)
-	stsb.set_corner_radius_all(36)
+	stsb.set_corner_radius_all(38)
 	stsb.content_margin_left = 12
-	stsb.content_margin_right = 16
-	stsb.content_margin_top = 8
-	stsb.content_margin_bottom = 8
-	star_panel.add_theme_stylebox_override("panel", stsb)
-	star_panel.position = Vector2(218, 48)
-	star_panel.custom_minimum_size = Vector2(120, 76)
-	add_child(star_panel)
-	var sh := HBoxContainer.new()
-	sh.alignment = BoxContainer.ALIGNMENT_CENTER
-	sh.add_theme_constant_override("separation", 6)
-	star_panel.add_child(sh)
-	var si := TextureRect.new()
-	si.texture = Art.STAR
-	si.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	si.custom_minimum_size = Vector2(40, 40)
-	sh.add_child(si)
-	star_lbl = UiKit.label(30, Color("#e08a00"))
-	sh.add_child(star_lbl)
+	stsb.content_margin_right = 18
+	for st in ["normal", "hover", "pressed"]:
+		star_btn.add_theme_stylebox_override(st, stsb)
+	star_btn.position = Vector2(218, 48)
+	star_btn.custom_minimum_size = Vector2(130, 76)
+	star_btn.pressed.connect(func():
+		Sfx.play("click")
+		UiKit.open_star_chest(self, refresh_texts))
+	add_child(star_btn)
+	star_dot = UiKit.badge(star_btn, "!")
+	star_dot.add_theme_stylebox_override("normal", _dot_style())
 
 	# Daily Reward button (bottom-right, above adaptive banner safe area)
 	daily_btn = UiKit.tex_button(Art.SHOP_GIFT, Vector2(108, 108), func():
@@ -259,7 +259,10 @@ func refresh_texts() -> void:
 		var done_mark: String = "✓ " if Sfx.is_daily_challenge_done_today() else "★ "
 		daily_chal_btn.text = done_mark + tr("DAILY_CHAL")
 	coin_btn.text = "%d  +" % Shop.coins()
-	star_lbl.text = str(Sfx.get_total_stars())
+	if is_instance_valid(star_btn):
+		star_btn.text = "%d" % Sfx.get_total_stars()
+	if is_instance_valid(star_dot):
+		star_dot.visible = Sfx.can_open_star_chest()
 	if is_instance_valid(daily_dot):
 		daily_dot.visible = Sfx.can_claim_daily()
 	if is_instance_valid(mission_dot):

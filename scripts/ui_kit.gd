@@ -772,9 +772,29 @@ static func open_rate_us(parent: Control) -> void :
 static func open_missions(parent: Control, on_claimed: Callable = Callable()) -> void :
 	var layer := popup_frame(parent, tr_("MISSIONS"), Vector2(640, 1020))
 	var box: Control = layer.get_meta("box")
+
+	# Compact lifetime stats summary bar
+	var sp := PanelContainer.new()
+	var spsb := StyleBoxFlat.new()
+	spsb.bg_color = Color("#eaf4ff")
+	spsb.set_corner_radius_all(20)
+	spsb.border_color = Color("#b8d7f5")
+	spsb.set_border_width_all(2)
+	spsb.content_margin_left = 12
+	spsb.content_margin_right = 12
+	spsb.content_margin_top = 6
+	spsb.content_margin_bottom = 6
+	sp.add_theme_stylebox_override("panel", spsb)
+	sp.position = Vector2(36, 166)
+	sp.size = Vector2(568, 48)
+	box.add_child(sp)
+	var sl := label(22, Color("#24394a"))
+	sl.text = tr_("STATS_BAR") % [Sfx.get_stat("wins"), Sfx.get_win_streak(), Sfx.get_total_stars(), Sfx.get_daily_challenge_wins()]
+	sp.add_child(sl)
+
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(36, 175)
-	scroll.size = Vector2(568, 700)
+	scroll.position = Vector2(36, 224)
+	scroll.size = Vector2(568, 650)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
@@ -854,5 +874,86 @@ static func open_missions(parent: Control, on_claimed: Callable = Callable()) ->
 
 	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
 	close.position = Vector2(272, 900)
+	box.add_child(close)
+
+
+static func open_star_chest(parent: Control, on_opened: Callable = Callable()) -> void :
+	var layer := popup_frame(parent, tr_("STAR_CHEST"), Vector2(580, 700))
+	var box: Control = layer.get_meta("box")
+
+	var ic := TextureRect.new()
+	ic.texture = Art.SHOP_GIFT
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size = Vector2(140, 140)
+	ic.position = Vector2(220, 160)
+	box.add_child(ic)
+
+	var desc := label(24, Color("#2f4858"))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.text = tr_("STAR_CHEST_DESC") % [Sfx.STAR_CHEST_STEP, Sfx.STAR_CHEST_COINS, Sfx.STAR_CHEST_HINTS]
+	desc.position = Vector2(40, 305)
+	desc.size = Vector2(500, 74)
+	box.add_child(desc)
+
+	var prog: int = Sfx.get_star_chest_progress()
+	var step: int = Sfx.STAR_CHEST_STEP
+	var ratio: float = clampf(float(prog) / float(step), 0.0, 1.0)
+
+	var bar_bg := Panel.new()
+	var bgsb := StyleBoxFlat.new()
+	bgsb.bg_color = Color("#e2ebf3")
+	bgsb.set_corner_radius_all(22)
+	bgsb.border_color = Color("#c2d4e6")
+	bgsb.set_border_width_all(3)
+	bar_bg.add_theme_stylebox_override("panel", bgsb)
+	bar_bg.position = Vector2(60, 392)
+	bar_bg.size = Vector2(460, 44)
+	box.add_child(bar_bg)
+
+	if ratio > 0.0:
+		var bar_fill := Panel.new()
+		var fsb := StyleBoxFlat.new()
+		fsb.bg_color = Color("#ffb800")
+		fsb.set_corner_radius_all(19)
+		bar_fill.add_theme_stylebox_override("panel", fsb)
+		bar_fill.position = Vector2(63, 395)
+		bar_fill.size = Vector2(maxf(38.0, 454.0 * ratio), 38)
+		box.add_child(bar_fill)
+
+	var plbl := label(26, Color("#24394a"), Color.WHITE, 6)
+	plbl.text = "★ %d / %d" % [mini(prog, step), step]
+	plbl.position = Vector2(60, 392)
+	plbl.size = Vector2(460, 44)
+	box.add_child(plbl)
+
+	var status := label(24, Color("#1d873b"))
+	status.position = Vector2(40, 446)
+	status.size = Vector2(500, 36)
+	box.add_child(status)
+
+	if Sfx.can_open_star_chest():
+		var open_btn := _pill_button(tr_("OPEN_CHEST"), Color("#22b84f"), 320, func():
+			if Sfx.open_star_chest():
+				Shop.add_coins(Sfx.STAR_CHEST_COINS)
+				Shop.add_hints(Sfx.STAR_CHEST_HINTS)
+				Sfx.play("win")
+				Sfx.vibrate(60)
+				Firebase.log_event("star_chest_opened", {"count": Sfx.get_star_chests_opened()})
+				Backend.request_sync()
+				if on_opened.is_valid():
+					on_opened.call()
+				layer.queue_free())
+		open_btn.position = Vector2(130, 488)
+		box.add_child(open_btn)
+	else:
+		var need_lbl := label(24, Color("#6b8193"))
+		need_lbl.text = tr_("CHEST_NEED") % (step - prog)
+		need_lbl.position = Vector2(40, 496)
+		need_lbl.size = Vector2(500, 42)
+		box.add_child(need_lbl)
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(92, 92), func(): layer.queue_free())
+	close.position = Vector2(244, 588)
 	box.add_child(close)
 

@@ -17,6 +17,7 @@ var unlocked: = true
 var frozen: = false
 var sealed: = false
 var selected: = false
+var target_glow: bool = false
 var pending_in: = 0
 var size: = Vector2(146, 377)
 var blink_slot: = -1
@@ -86,7 +87,7 @@ func hit(p: Vector2) -> bool:
 
 func _process(delta: float) -> void :
 	_t += delta
-	if selected or sealed or hint_mode > 0 or land > 0.0 or seal_pop > 0.0 or frozen or no_in or ( not unlocked and key_color >= 0):
+	if selected or target_glow or sealed or hint_mode > 0 or land > 0.0 or seal_pop > 0.0 or frozen or no_in or ( not unlocked and key_color >= 0):
 		queue_redraw()
 
 
@@ -96,6 +97,10 @@ func _draw() -> void :
 		var g: = r.grow_individual(size.x * 0.17, size.y * 0.06, size.x * 0.17, size.y * 0.06)
 		var pulse: = 0.75 + 0.25 * sin(_t * 6.0)
 		draw_texture_rect(Art.GLOW, g, false, Color(Art.SELECT_COLOR, pulse))
+	elif target_glow:
+		var gt: = r.grow_individual(size.x * 0.14, size.y * 0.05, size.x * 0.14, size.y * 0.05)
+		var tp: = 0.35 + 0.2 * sin(_t * 5.0)
+		draw_texture_rect(Art.GLOW, gt, false, Color(0.25, 0.92, 0.45, tp))
 	if hint_mode > 0:
 		var g2: = r.grow_individual(size.x * 0.17, size.y * 0.06, size.x * 0.17, size.y * 0.06)
 		draw_texture_rect(Art.GLOW, g2, false, Color(1.0, 0.85, 0.1, 0.7 + 0.3 * sin(_t * 8.0)))
