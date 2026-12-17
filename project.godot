@@ -33,6 +33,7 @@ Sfx="*res://scripts/audio.gd"
 Shop="*res://scripts/shop.gd"
 Firebase="*res://scripts/firebase.gd"
 Backend="*res://scripts/backend.gd"
+Social="*res://scripts/social.gd"
 Ads="*res://scripts/ads.gd"
 
 [display]

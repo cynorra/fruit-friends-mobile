@@ -9,6 +9,7 @@ var daily_btn: TextureButton
 var daily_dot: Control
 var mission_btn: TextureButton
 var mission_dot: Control
+var invite_btn: Button
 var fruits: Array[TextureRect] = []
 var _t := 0.0
 
@@ -160,6 +161,16 @@ func _ready() -> void:
 	mission_dot = UiKit.badge(mission_btn, "!")
 	mission_dot.add_theme_stylebox_override("normal", _dot_style())
 
+	# Invite Friends viral button (bottom-center, above adaptive banner safe area)
+	invite_btn = UiKit._pill_button("", Color("#ec4899"), 300, func():
+		UiKit.open_invite(self, refresh_texts))
+	invite_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	invite_btn.offset_left = -150
+	invite_btn.offset_right = 150
+	invite_btn.offset_top = -238
+	invite_btn.offset_bottom = -162
+	add_child(invite_btn)
+
 	var skins := UiKit.tex_button(Art.BTN_SKINS, Vector2(92, 92), func(): UiKit.open_skins(self))
 	skins.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	skins.offset_left = -222
@@ -212,6 +223,9 @@ func refresh_texts() -> void:
 		daily_dot.visible = Sfx.can_claim_daily()
 	if is_instance_valid(mission_dot):
 		mission_dot.visible = Sfx.has_claimable_mission()
+	if is_instance_valid(invite_btn):
+		var suffix: String = (" +%d" % Social.SHARE_DAILY_REWARD) if Social.can_claim_share_bonus() else ""
+		invite_btn.text = tr("INVITE_BTN") + suffix
 
 
 func _process(delta: float) -> void:

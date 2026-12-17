@@ -63,6 +63,10 @@ func build_profile_payload() -> Dictionary:
 		"hints": Shop.hints(),
 		"no_ads": Shop.has_no_ads(),
 		"daily_streak": Sfx.get_daily_streak(),
+		"win_streak": Sfx.get_win_streak(),
+		"invite_code": str(Sfx.get_save("social", "invite_code", "")),
+		"redeemed_code": str(Sfx.get_save("social", "redeemed_code", "")),
+		"shares": Sfx.get_stat("shares"),
 		"updated_at": int(Time.get_unix_time_from_system()),
 	}
 

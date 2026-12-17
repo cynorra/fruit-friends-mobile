@@ -25,6 +25,7 @@ var _last_win_streak_bonus: = 0
 var _double_claimed: = false
 var _idle_time: = 0.0
 var double_btn: Button
+var share_win_btn: Button
 
 var board: Node2D
 var ui: CanvasLayer
@@ -670,6 +671,8 @@ func _update_win_texts() -> void :
 	win_coin_label.text = "+%d" % _last_win_reward
 	if double_btn:
 		double_btn.text = tr("DOUBLE_REWARD")
+	if share_win_btn:
+		share_win_btn.text = tr("SHARE_SCORE")
 
 
 func _show_win() -> void :
@@ -694,6 +697,11 @@ func _show_win() -> void :
 	Firebase.log_level_complete(level_index + 1, moves, stars)
 	Backend.request_sync()
 	_update_win_texts()
+	if Social.should_prompt_rate(level_index + 1):
+		Social.mark_rate_prompted(level_index + 1)
+		get_tree().create_timer(1.4).timeout.connect(func():
+			if is_inside_tree() and win_layer and win_layer.visible:
+				UiKit.open_rate_us(ui_root))
 	Sfx.vibrate(65)
 	Sfx.play("win", 0.0)
 	get_tree().create_timer(0.9).timeout.connect( func(): Sfx.play("chime", 0.2))
@@ -1001,16 +1009,25 @@ func _build_ui() -> void :
 	double_btn.add_theme_constant_override("icon_max_width", 38)
 	double_btn.custom_minimum_size = Vector2(210, 62)
 	rw.add_child(double_btn)
-	var replay_btn: = _tex_button(Art.BTN_RESTART, 112, func():
+	var replay_btn: = _tex_button(Art.BTN_RESTART, 108, func():
 		if not _advancing:
 			start_level(level_index))
-	replay_btn.position = Vector2(126, 466)
-	replay_btn.size = Vector2(112, 112)
+	replay_btn.position = Vector2(56, 468)
+	replay_btn.size = Vector2(108, 108)
 	win_box.add_child(replay_btn)
-	next_btn = _tex_button(Art.BTN_NEXT, 140, _on_next)
-	next_btn.position = Vector2(278, 452)
-	next_btn.size = Vector2(140, 140)
+	next_btn = _tex_button(Art.BTN_NEXT, 136, _on_next)
+	next_btn.position = Vector2(212, 454)
+	next_btn.size = Vector2(136, 136)
 	win_box.add_child(next_btn)
+	share_win_btn = UiKit._pill_button(tr("SHARE_SCORE"), Color("#ec4899"), 154, func():
+		var msg: String = Social.build_win_share_message(level_index + 1, _last_win_stars, moves, Sfx.get_win_streak())
+		var bonus: int = Social.share_to_whatsapp(msg)
+		if bonus > 0:
+			_float_text(get_viewport_rect().size / 2.0, "+%d" % bonus, Color("#ffd21f"))
+			Sfx.play("win"))
+	share_win_btn.position = Vector2(368, 484)
+	share_win_btn.custom_minimum_size = Vector2(154, 72)
+	win_box.add_child(share_win_btn)
 	win_layer.visible = false
 
 	confetti = CPUParticles2D.new()

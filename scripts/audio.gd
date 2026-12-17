@@ -27,6 +27,7 @@ var _cfg: ConfigFile = ConfigFile.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().set_auto_accept_quit(false)
 	if _cfg.load(SAVE_PATH) == OK:
 		music_on = bool(_cfg.get_value("settings", "music", true))
 		sound_on = bool(_cfg.get_value("settings", "sound", true))
@@ -187,6 +188,7 @@ func get_missions() -> Array[Dictionary]:
 		{"id": "combo_5", "title": "MIS_COMBO_5", "cur": get_stat("combos"), "goal": 5, "reward": 120},
 		{"id": "lvl_10", "title": "MIS_LVL_10", "cur": get_max_unlocked_level() + 1, "goal": 10, "reward": 150},
 		{"id": "daily_3", "title": "MIS_DAILY_3", "cur": get_daily_streak(), "goal": 3, "reward": 200},
+		{"id": "share_1", "title": "MIS_SHARE_1", "cur": get_stat("shares"), "goal": 1, "reward": 100},
 	]
 	for m in defs:
 		var mid: String = str(m["id"])

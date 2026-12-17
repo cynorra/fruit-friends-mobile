@@ -142,6 +142,10 @@ static func open_settings(parent: Control, on_change: = Callable()) -> void :
 	var close: = tex_button(Art.BTN_CLOSE, Vector2(100, 100), func(): layer.queue_free())
 	close.position = Vector2(230, 640)
 	box.add_child(close)
+	var rate_btn := _pill_button("★ " + tr_("RATE_US"), Color("#f59e0b"), 240, func():
+		Social.open_store_rating())
+	rate_btn.position = Vector2(160, 545)
+	box.add_child(rate_btn)
 
 
 static func tr_(key: String) -> String:
@@ -595,14 +599,163 @@ static func open_level_select(parent: Control, on_select: Callable) -> void :
 	box.add_child(close)
 
 
+static func open_invite(parent: Control, on_updated: Callable = Callable()) -> void :
+	var layer := popup_frame(parent, tr_("INVITE_TITLE"), Vector2(640, 1040))
+	var box: Control = layer.get_meta("box")
+
+	var desc := label(24, Color("#2f4858"))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.text = tr_("INVITE_DESC") % [Social.SHARE_DAILY_REWARD, Social.REFERRAL_REWARD_COINS]
+	desc.position = Vector2(40, 168)
+	desc.size = Vector2(560, 86)
+	box.add_child(desc)
+
+	# Player's own invite code box
+	var code_lbl := label(22, Color("#6b8193"))
+	code_lbl.text = tr_("YOUR_CODE")
+	code_lbl.position = Vector2(40, 258)
+	code_lbl.size = Vector2(560, 32)
+	box.add_child(code_lbl)
+
+	var code_str: String = Social.get_invite_code()
+	var code_btn := _pill_button(code_str, Color("#2a8fe0"), 340, func():
+		DisplayServer.clipboard_set(code_str)
+		Sfx.play("chime"))
+	code_btn.position = Vector2(150, 294)
+	box.add_child(code_btn)
+
+	var status := label(24, Color("#1d873b"))
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.position = Vector2(40, 622)
+	status.size = Vector2(560, 48)
+	box.add_child(status)
+
+	var on_share_done := func(bonus: int):
+		if bonus > 0:
+			status.text = tr_("SHARE_BONUS_GOT") % bonus
+			Sfx.play("win")
+			Sfx.vibrate(45)
+		else:
+			status.text = tr_("SHARE_COPIED")
+			Sfx.play("chime")
+		if on_updated.is_valid():
+			on_updated.call()
+
+	# 2x2 Social Share buttons
+	var wa_btn := _pill_button("WhatsApp", Color("#25d366"), 260, func():
+		on_share_done.call(Social.share_to_whatsapp(Social.build_invite_message())))
+	wa_btn.position = Vector2(48, 396)
+	box.add_child(wa_btn)
+
+	var tg_btn := _pill_button("Telegram", Color("#229ed9"), 260, func():
+		on_share_done.call(Social.share_to_telegram(Social.build_invite_message())))
+	tg_btn.position = Vector2(332, 396)
+	box.add_child(tg_btn)
+
+	var x_btn := _pill_button("X / Twitter", Color("#1f2937"), 260, func():
+		on_share_done.call(Social.share_to_x(Social.build_invite_message())))
+	x_btn.position = Vector2(48, 494)
+	box.add_child(x_btn)
+
+	var cp_btn := _pill_button(tr_("COPY_LINK"), Color("#f59e0b"), 260, func():
+		on_share_done.call(Social.copy_share_text(Social.build_invite_message())))
+	cp_btn.position = Vector2(332, 494)
+	box.add_child(cp_btn)
+
+	# Redeem friend's invite code section
+	var ref_lbl := label(22, Color("#6b8193"))
+	ref_lbl.text = tr_("HAVE_CODE")
+	ref_lbl.position = Vector2(40, 684)
+	ref_lbl.size = Vector2(560, 34)
+	box.add_child(ref_lbl)
+
+	if Social.has_redeemed_referral():
+		var already := label(26, Color("#22b84f"))
+		already.text = tr_("REF_REDEEMED")
+		already.position = Vector2(40, 730)
+		already.size = Vector2(560, 50)
+		box.add_child(already)
+	else:
+		var inp := LineEdit.new()
+		inp.placeholder_text = "FF-XXXXXX"
+		inp.max_length = 9
+		inp.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		inp.position = Vector2(48, 728)
+		inp.size = Vector2(310, 72)
+		inp.add_theme_font_size_override("font_size", 30)
+		inp.add_theme_color_override("font_color", Color("#24394a"))
+		var isb := StyleBoxFlat.new()
+		isb.bg_color = Color("#f0f5fa")
+		isb.set_corner_radius_all(20)
+		isb.border_color = Color("#b8cbe0")
+		isb.set_border_width_all(3)
+		inp.add_theme_stylebox_override("normal", isb)
+		inp.add_theme_stylebox_override("focus", isb)
+		box.add_child(inp)
+
+		var red_btn := _pill_button(tr_("REDEEM"), Color("#8b5cf6"), 210, func():
+			var res: String = Social.redeem_invite_code(inp.text)
+			if res == "OK":
+				status.text = tr_("REF_SUCCESS") % [Social.REFERRAL_REWARD_COINS, Social.REFERRAL_REWARD_HINTS]
+				Sfx.play("win")
+				Sfx.vibrate(55)
+				inp.editable = false
+				if on_updated.is_valid():
+					on_updated.call()
+			else:
+				status.text = tr_(res)
+				Sfx.play("error"))
+		red_btn.position = Vector2(376, 726)
+		box.add_child(red_btn)
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
+	close.position = Vector2(272, 916)
+	box.add_child(close)
+
+
+static func open_rate_us(parent: Control) -> void :
+	var layer := popup_frame(parent, tr_("RATE_US"), Vector2(560, 620))
+	var box: Control = layer.get_meta("box")
+	var srow := HBoxContainer.new()
+	srow.alignment = BoxContainer.ALIGNMENT_CENTER
+	srow.position = Vector2(40, 185)
+	srow.size = Vector2(480, 90)
+	srow.add_theme_constant_override("separation", 8)
+	box.add_child(srow)
+	for i in 5:
+		var si := TextureRect.new()
+		si.texture = Art.STAR
+		si.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		si.custom_minimum_size = Vector2(76, 76)
+		srow.add_child(si)
+	var msg := label(28, Color("#2f4858"))
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	msg.text = tr_("RATE_DESC")
+	msg.position = Vector2(40, 290)
+	msg.size = Vector2(480, 95)
+	box.add_child(msg)
+	var rb := _pill_button(tr_("RATE_NOW"), Color("#22b84f"), 320, func():
+		Social.open_store_rating()
+		layer.queue_free())
+	rb.position = Vector2(120, 405)
+	box.add_child(rb)
+	var close := tex_button(Art.BTN_CLOSE, Vector2(90, 90), func(): layer.queue_free())
+	close.position = Vector2(235, 505)
+	box.add_child(close)
+
+
 static func open_missions(parent: Control, on_claimed: Callable = Callable()) -> void :
 	var layer := popup_frame(parent, tr_("MISSIONS"), Vector2(640, 1020))
 	var box: Control = layer.get_meta("box")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(36, 175)
+	scroll.size = Vector2(568, 700)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
 	var list := VBoxContainer.new()
-	list.position = Vector2(36, 175)
-	list.size = Vector2(568, 700)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 12)
-	box.add_child(list)
+	scroll.add_child(list)
 
 	var holder := {}
 	var rebuild := func():
@@ -677,3 +830,4 @@ static func open_missions(parent: Control, on_claimed: Callable = Callable()) ->
 	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
 	close.position = Vector2(272, 900)
 	box.add_child(close)
+
