@@ -593,3 +593,87 @@ static func open_level_select(parent: Control, on_select: Callable) -> void :
 	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
 	close.position = Vector2(272, 900)
 	box.add_child(close)
+
+
+static func open_missions(parent: Control, on_claimed: Callable = Callable()) -> void :
+	var layer := popup_frame(parent, tr_("MISSIONS"), Vector2(640, 1020))
+	var box: Control = layer.get_meta("box")
+	var list := VBoxContainer.new()
+	list.position = Vector2(36, 175)
+	list.size = Vector2(568, 700)
+	list.add_theme_constant_override("separation", 12)
+	box.add_child(list)
+
+	var holder := {}
+	var rebuild := func():
+		for ch in list.get_children():
+			ch.queue_free()
+		for m in Sfx.get_missions():
+			var row := PanelContainer.new()
+			var ready: bool = not bool(m["claimed"]) and int(m["cur"]) >= int(m["goal"])
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("#fff4c2") if ready else Color(1, 1, 1, 0.95)
+			sb.set_corner_radius_all(24)
+			sb.border_color = Color("#ffb800") if ready else Color("#d6e4ee")
+			sb.set_border_width_all(4 if ready else 2)
+			sb.content_margin_left = 14
+			sb.content_margin_right = 14
+			sb.content_margin_top = 10
+			sb.content_margin_bottom = 10
+			row.add_theme_stylebox_override("panel", sb)
+
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 12)
+			row.add_child(h)
+
+			var v := VBoxContainer.new()
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			v.alignment = BoxContainer.ALIGNMENT_CENTER
+			h.add_child(v)
+
+			var tl := label(26, Color("#24394a"))
+			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			tl.text = tr_(str(m["title"]))
+			v.add_child(tl)
+
+			var cur_val: int = mini(int(m["cur"]), int(m["goal"]))
+			var pl := label(22, Color("#6b8193"))
+			pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			pl.text = "%d / %d" % [cur_val, int(m["goal"])]
+			v.add_child(pl)
+
+			var mid: String = str(m["id"])
+			var btn: Button
+			if bool(m["claimed"]):
+				btn = _pill_button(tr_("DONE"), Color("#9aa0a6"), 156, func(): pass)
+				btn.disabled = true
+			elif ready:
+				btn = _pill_button("+%d" % int(m["reward"]), Color("#22b84f"), 156, func():
+					var got: int = Sfx.claim_mission(mid)
+					if got > 0:
+						Shop.add_coins(got)
+						Sfx.play("win")
+						Sfx.vibrate(45)
+						Firebase.log_event("mission_claimed", {"mission_id": mid, "coins": got})
+						Backend.request_sync()
+						if on_claimed.is_valid():
+							on_claimed.call()
+						holder["rebuild"].call())
+				btn.icon = Art.COIN
+				btn.expand_icon = true
+				btn.add_theme_constant_override("icon_max_width", 36)
+			else:
+				btn = _pill_button("+%d" % int(m["reward"]), Color("#b0bec5"), 156, func(): pass)
+				btn.disabled = true
+				btn.icon = Art.COIN
+				btn.expand_icon = true
+				btn.add_theme_constant_override("icon_max_width", 36)
+			btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(btn)
+			list.add_child(row)
+	holder["rebuild"] = rebuild
+	rebuild.call()
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(96, 96), func(): layer.queue_free())
+	close.position = Vector2(272, 900)
+	box.add_child(close)

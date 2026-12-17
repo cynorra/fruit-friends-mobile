@@ -157,3 +157,54 @@ func claim_daily() -> int:
 	_cfg.set_value("daily", "streak", streak + 1)
 	_cfg.save(SAVE_PATH)
 	return reward
+
+
+func add_stat(key: String, amount: int = 1) -> int:
+	var val: int = int(_cfg.get_value("stats", key, 0)) + amount
+	_cfg.set_value("stats", key, val)
+	_cfg.save(SAVE_PATH)
+	return val
+
+
+func get_stat(key: String) -> int:
+	return int(_cfg.get_value("stats", key, 0))
+
+
+func get_win_streak() -> int:
+	return int(_cfg.get_value("stats", "win_streak", 0))
+
+
+func set_win_streak(val: int) -> void:
+	_cfg.set_value("stats", "win_streak", maxi(val, 0))
+	_cfg.save(SAVE_PATH)
+
+
+func get_missions() -> Array[Dictionary]:
+	var defs: Array[Dictionary] = [
+		{"id": "win_1", "title": "MIS_WIN_1", "cur": get_stat("wins"), "goal": 1, "reward": 50},
+		{"id": "seal_10", "title": "MIS_SEAL_10", "cur": get_stat("seals"), "goal": 10, "reward": 75},
+		{"id": "stars_15", "title": "MIS_STARS_15", "cur": get_total_stars(), "goal": 15, "reward": 100},
+		{"id": "combo_5", "title": "MIS_COMBO_5", "cur": get_stat("combos"), "goal": 5, "reward": 120},
+		{"id": "lvl_10", "title": "MIS_LVL_10", "cur": get_max_unlocked_level() + 1, "goal": 10, "reward": 150},
+		{"id": "daily_3", "title": "MIS_DAILY_3", "cur": get_daily_streak(), "goal": 3, "reward": 200},
+	]
+	for m in defs:
+		var mid: String = str(m["id"])
+		m["claimed"] = bool(_cfg.get_value("missions", mid, false))
+	return defs
+
+
+func has_claimable_mission() -> bool:
+	for m in get_missions():
+		if not bool(m["claimed"]) and int(m["cur"]) >= int(m["goal"]):
+			return true
+	return false
+
+
+func claim_mission(mid: String) -> int:
+	for m in get_missions():
+		if str(m["id"]) == mid and not bool(m["claimed"]) and int(m["cur"]) >= int(m["goal"]):
+			_cfg.set_value("missions", mid, true)
+			_cfg.save(SAVE_PATH)
+			return int(m["reward"])
+	return 0

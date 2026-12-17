@@ -7,6 +7,8 @@ var coin_btn: Button
 var star_lbl: Label
 var daily_btn: TextureButton
 var daily_dot: Control
+var mission_btn: TextureButton
+var mission_dot: Control
 var fruits: Array[TextureRect] = []
 var _t := 0.0
 
@@ -146,6 +148,18 @@ func _ready() -> void:
 	daily_dot = UiKit.badge(daily_btn, "!")
 	daily_dot.add_theme_stylebox_override("normal", _dot_style())
 
+	# Missions button (bottom-left, symmetric above adaptive banner safe area)
+	mission_btn = UiKit.tex_button(Art.MEDAL, Vector2(108, 108), func():
+		UiKit.open_missions(self, refresh_texts))
+	mission_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	mission_btn.offset_left = 30
+	mission_btn.offset_right = 138
+	mission_btn.offset_top = -255
+	mission_btn.offset_bottom = -147
+	add_child(mission_btn)
+	mission_dot = UiKit.badge(mission_btn, "!")
+	mission_dot.add_theme_stylebox_override("normal", _dot_style())
+
 	var skins := UiKit.tex_button(Art.BTN_SKINS, Vector2(92, 92), func(): UiKit.open_skins(self))
 	skins.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	skins.offset_left = -222
@@ -196,6 +210,8 @@ func refresh_texts() -> void:
 	star_lbl.text = str(Sfx.get_total_stars())
 	if is_instance_valid(daily_dot):
 		daily_dot.visible = Sfx.can_claim_daily()
+	if is_instance_valid(mission_dot):
+		mission_dot.visible = Sfx.has_claimable_mission()
 
 
 func _process(delta: float) -> void:
@@ -206,6 +222,10 @@ func _process(delta: float) -> void:
 		daily_btn.scale = Vector2.ONE * (1.0 + absf(sin(_t * 3.5)) * 0.08)
 	elif is_instance_valid(daily_btn):
 		daily_btn.scale = Vector2.ONE
+	if is_instance_valid(mission_btn) and Sfx.has_claimable_mission():
+		mission_btn.scale = Vector2.ONE * (1.0 + absf(sin(_t * 3.5 + 1.0)) * 0.08)
+	elif is_instance_valid(mission_btn):
+		mission_btn.scale = Vector2.ONE
 	var vs := size
 	var n := fruits.size()
 	var per := ceili(n / 2.0)

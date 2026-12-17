@@ -21,6 +21,10 @@ var _combo: = 0
 var _last_seal_move: = -10
 var _last_win_stars: = 3
 var _last_win_reward: = 0
+var _last_win_streak_bonus: = 0
+var _double_claimed: = false
+var _idle_time: = 0.0
+var double_btn: Button
 
 var board: Node2D
 var ui: CanvasLayer
@@ -117,6 +121,10 @@ func start_level(idx: int) -> void :
 	_advancing = false
 	_combo = 0
 	_last_seal_move = -10
+	_double_claimed = false
+	_idle_time = 0.0
+	if hint_btn:
+		hint_btn.scale = Vector2.ONE
 	level_index = clampi(idx, 0, LevelData.LEVELS.size() - 1)
 	for c in cells:
 		c.queue_free()
@@ -206,6 +214,9 @@ func _clear_hint() -> void :
 
 
 func _on_tap(cell: HiveCell) -> void :
+	_idle_time = 0.0
+	if hint_btn:
+		hint_btn.scale = Vector2.ONE
 	_clear_hint()
 	if selected_cell == null:
 		if cell and cell.is_usable() and cell.top_run() > 0:
@@ -300,12 +311,14 @@ func _after_move(b: HiveCell) -> void :
 	if b.is_complete():
 		b.sealed = true
 		seals += 1
+		Sfx.add_stat("seals", 1)
 		if moves - _last_seal_move <= 2:
 			_combo += 1
 		else:
 			_combo = 1
 		_last_seal_move = moves
 		if _combo >= 2:
+			Sfx.add_stat("combos", 1)
 			var bonus: int = 5 * (_combo - 1)
 			Shop.add_coins(bonus)
 			_float_text(b.position + Vector2(0, -140), (tr("COMBO") % _combo) + " +%d" % bonus, Color("#ffd21f"))
@@ -650,8 +663,13 @@ func _on_hint() -> void :
 func _update_win_texts() -> void :
 	var last: bool = level_index >= LevelData.LEVELS.size() - 1
 	win_title.text = tr("WIN_TITLE")
-	win_label.text = (tr("WIN_ALL") if last else tr("WIN_LEVEL") % (level_index + 1)) + "\n" + tr("MOVES") % moves
+	var sub: String = (tr("WIN_ALL") if last else tr("WIN_LEVEL") % (level_index + 1)) + "\n" + tr("MOVES") % moves
+	if _last_win_streak_bonus > 0:
+		sub += "  •  " + (tr("STREAK_BONUS") % _last_win_streak_bonus)
+	win_label.text = sub
 	win_coin_label.text = "+%d" % _last_win_reward
+	if double_btn:
+		double_btn.text = tr("DOUBLE_REWARD")
 
 
 func _show_win() -> void :
@@ -659,10 +677,19 @@ func _show_win() -> void :
 	var par: int = LevelData.LEVELS[level_index]["par"]
 	var stars: = 3 if moves <= par + 2 else (2 if moves <= par + 8 else 1)
 	_last_win_stars = stars
+	Sfx.add_stat("wins", 1)
+	var streak: int = Sfx.get_win_streak() + 1
+	Sfx.set_win_streak(streak)
+	var streak_bonus: int = mini((streak - 1) * 5, 25)
+	_last_win_streak_bonus = streak_bonus
 	Sfx.set_level_stars(level_index, stars)
 	_save_progress(0 if last else level_index + 1)
-	var reward: = 10 + stars * 5
+	var reward: int = 10 + stars * 5 + streak_bonus
 	_last_win_reward = reward
+	_double_claimed = false
+	if double_btn:
+		double_btn.visible = true
+		double_btn.disabled = false
 	Shop.add_coins(reward)
 	Firebase.log_level_complete(level_index + 1, moves, stars)
 	Backend.request_sync()
@@ -865,6 +892,8 @@ func _build_ui() -> void :
 	bar.add_child(undo_btn)
 	bar.add_child(_tex_button(Art.BTN_RESTART, 112, func():
 		if not busy and not win_layer.visible:
+			if moves > 0:
+				Sfx.set_win_streak(0)
 			Firebase.log_level_restart(level_index + 1, moves)
 			start_level(level_index)))
 	hint_btn = _tex_button(Art.BTN_HINT, 112, _on_hint)
@@ -940,8 +969,9 @@ func _build_ui() -> void :
 	win_box.add_child(win_label)
 	var rw: = HBoxContainer.new()
 	rw.alignment = BoxContainer.ALIGNMENT_CENTER
-	rw.position = Vector2(130, 395)
-	rw.size = Vector2(300, 56)
+	rw.position = Vector2(30, 388)
+	rw.size = Vector2(500, 56)
+	rw.add_theme_constant_override("separation", 14)
 	win_box.add_child(rw)
 	var wci: = TextureRect.new()
 	wci.texture = Art.COIN
@@ -950,6 +980,27 @@ func _build_ui() -> void :
 	rw.add_child(wci)
 	win_coin_label = _label(44, Color("#ffb800"), Color("#7a4a00"), 10)
 	rw.add_child(win_coin_label)
+	double_btn = UiKit._pill_button(tr("DOUBLE_REWARD"), Color("#22b84f"), 210, func():
+		if _double_claimed or _advancing:
+			return
+		_double_claimed = true
+		double_btn.disabled = true
+		Ads.show_rewarded(ui_root, func():
+			Shop.add_coins(_last_win_reward)
+			_last_win_reward *= 2
+			win_coin_label.text = "+%d" % _last_win_reward
+			double_btn.visible = false
+			Sfx.play("win")
+			Firebase.log_event("ad_rewarded_double_coins", {"level": level_index + 1, "coins": _last_win_reward})
+			Backend.request_sync(), func():
+			_double_claimed = false
+			if is_instance_valid(double_btn):
+				double_btn.disabled = false))
+	double_btn.icon = Art.BTN_AD
+	double_btn.expand_icon = true
+	double_btn.add_theme_constant_override("icon_max_width", 38)
+	double_btn.custom_minimum_size = Vector2(210, 62)
+	rw.add_child(double_btn)
 	var replay_btn: = _tex_button(Art.BTN_RESTART, 112, func():
 		if not _advancing:
 			start_level(level_index))
@@ -991,3 +1042,7 @@ func _process(delta: float) -> void :
 		var vs: = get_viewport_rect().size
 		sunburst.position = vs / 2.0 - sunburst.size / 2.0 + Vector2(0, -60)
 		sunburst.rotation += delta * 0.3
+	elif not busy and hint_btn:
+		_idle_time += delta
+		if _idle_time > 12.0:
+			hint_btn.scale = Vector2.ONE * (1.0 + absf(sin((_idle_time - 12.0) * 4.0)) * 0.1)

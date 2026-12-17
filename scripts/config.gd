@@ -3,8 +3,8 @@ extends Node
 # ==============================================================================
 # Fruit Friends - Centralized App, AdMob & Backend Configuration
 # ==============================================================================
-const APP_VERSION := "1.0.17"
-const PACKAGE_NAME := "com.zulphugarli.fruitfriends"
+const APP_VERSION := "1.0.18"
+const PACKAGE_NAME := "com.cynora.fruitfriends"
 
 # Set to false and fill PRODUCTION IDs below before Play Store / App Store release
 const USE_TEST_ADS := true

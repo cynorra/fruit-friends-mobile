@@ -17,8 +17,8 @@ general/ios/app_id="ca-app-pub-3940256099942544~1458002511"
 
 [application]
 
-config/name="Fruit Friends"
-config/description="Cute sorting puzzle (prototype)"
+config/name="Fruit Friends: Sort Puzzle"
+config/description="Relaxing offline fruit sorting puzzle game with cute fruits, daily gifts, combos & brain-teasing levels!"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.37, 0.83, 1, 1)

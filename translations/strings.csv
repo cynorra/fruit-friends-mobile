@@ -63,3 +63,13 @@ CLAIMED,Come back tomorrow!,Sabah yenə gəl!,Yarın tekrar gel!,Приходи 
 STREAK_DAY,Day %d,Gün %d,Gün %d,День %d,Día %d,Dia %d,Tag %d,Jour %d
 LEVELS,Levels,Səviyyələr,Seviyeler,Уровни,Niveles,Níveis,Level,Niveaux
 COMBO,Combo x%d!,Kombo x%d!,Kombo x%d!,Комбо x%d!,¡Combo x%d!,Combo x%d!,Kombo x%d!,Combo x%d !
+MISSIONS,Missions,Tapşırıqlar,Görevler,Задания,Misiones,Missões,Aufgaben,Missions
+MIS_WIN_1,Complete 1 level,1 səviyyə tamamla,1 seviye tamamla,Пройди 1 уровень,Completa 1 nivel,Conclua 1 nível,Schaffe 1 Level,Termine 1 niveau
+MIS_SEAL_10,Fill 10 fruit boxes,10 meyvə qutusu doldur,10 meyve kutusu doldur,Заполни 10 ящиков,Llena 10 cajas de fruta,Encha 10 caixas de fruta,Fülle 10 Obstkisten,Remplis 10 caisses
+MIS_STARS_15,Collect 15 stars,15 ulduz topla,15 yıldız topla,Собери 15 звёзд,Reúne 15 estrellas,Colete 15 estrelas,Sammle 15 Sterne,Collecte 15 étoiles
+MIS_COMBO_5,Get 5 combos,5 kombo et,5 kombo yap,Сделай 5 комбо,Haz 5 combos,Faça 5 combos,Schaffe 5 Kombos,Fais 5 combos
+MIS_LVL_10,Reach Level 10,10-cu səviyyəyə çat,10. seviyeye ulaş,Дойди до 10 уровня,Llega al nivel 10,Chegue ao nível 10,Erreiche Level 10,Atteins le niveau 10
+MIS_DAILY_3,Claim 3 daily gifts,3 gündəlik hədiyyə al,3 günlük hediye al,Забери 3 подарка,Reclama 3 regalos,Resgate 3 presentes,Hole 3 Geschenke ab,Prends 3 cadeaux
+DOUBLE_REWARD,2x Coins,2x Qızıl,2x Altın,2x Монет,2x Monedas,2x Moedas,2x Münzen,2x Pièces
+STREAK_BONUS,Streak +%d,Seriya +%d,Seri +%d,Серия +%d,Racha +%d,Sequência +%d,Serie +%d,Série +%d
+DONE,Done,Hazır,Tamam,Готово,Listo,Feito,Fertig,Fait
