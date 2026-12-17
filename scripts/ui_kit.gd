@@ -719,33 +719,53 @@ static func open_invite(parent: Control, on_updated: Callable = Callable()) -> v
 
 
 static func open_rate_us(parent: Control) -> void :
-	var layer := popup_frame(parent, tr_("RATE_US"), Vector2(560, 620))
+	var layer := popup_frame(parent, tr_("RATE_US"), Vector2(580, 740))
 	var box: Control = layer.get_meta("box")
-	var srow := HBoxContainer.new()
-	srow.alignment = BoxContainer.ALIGNMENT_CENTER
-	srow.position = Vector2(40, 185)
-	srow.size = Vector2(480, 90)
-	srow.add_theme_constant_override("separation", 8)
-	box.add_child(srow)
-	for i in 5:
-		var si := TextureRect.new()
-		si.texture = Art.STAR
-		si.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		si.custom_minimum_size = Vector2(76, 76)
-		srow.add_child(si)
-	var msg := label(28, Color("#2f4858"))
+	var fruit_ic := TextureRect.new()
+	fruit_ic.texture = Art.ITEMS[1]
+	fruit_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fruit_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	fruit_ic.size = Vector2(110, 110)
+	fruit_ic.position = Vector2(235, 162)
+	box.add_child(fruit_ic)
+
+	var msg := label(26, Color("#2f4858"))
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg.text = tr_("RATE_DESC")
-	msg.position = Vector2(40, 290)
-	msg.size = Vector2(480, 95)
+	msg.position = Vector2(40, 278)
+	msg.size = Vector2(500, 132)
 	box.add_child(msg)
-	var rb := _pill_button(tr_("RATE_NOW"), Color("#22b84f"), 320, func():
+
+	var rb := _pill_button(tr_("RATE_NOW"), Color("#22b84f"), 380, func():
 		Social.open_store_rating()
 		layer.queue_free())
-	rb.position = Vector2(120, 405)
+	rb.position = Vector2(100, 424)
 	box.add_child(rb)
-	var close := tex_button(Art.BTN_CLOSE, Vector2(90, 90), func(): layer.queue_free())
-	close.position = Vector2(235, 505)
+
+	var lb := _pill_button(tr_("RATE_LATER"), Color("#6495c4"), 380, func():
+		Social.defer_rate_prompt()
+		layer.queue_free())
+	lb.position = Vector2(100, 514)
+	box.add_child(lb)
+
+	var nb := Button.new()
+	nb.flat = true
+	nb.focus_mode = Control.FOCUS_NONE
+	nb.text = tr_("RATE_NEVER")
+	nb.add_theme_font_size_override("font_size", 22)
+	nb.add_theme_color_override("font_color", Color("#7c91a3"))
+	nb.position = Vector2(90, 598)
+	nb.size = Vector2(400, 38)
+	nb.pressed.connect(func():
+		Sfx.play("click")
+		Social.dismiss_rate_forever()
+		layer.queue_free())
+	box.add_child(nb)
+
+	var close := tex_button(Art.BTN_CLOSE, Vector2(90, 90), func():
+		Social.defer_rate_prompt()
+		layer.queue_free())
+	close.position = Vector2(245, 646)
 	box.add_child(close)
 
 

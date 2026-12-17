@@ -123,8 +123,21 @@ func redeem_invite_code(raw_code: String) -> String:
 	return "OK"
 
 
-func should_prompt_rate(completed_level: int) -> bool:
+const RATE_COOLDOWN_SECONDS := 259200 # 3 days
+
+
+func should_prompt_rate_on_launch() -> bool:
 	if bool(Sfx.get_save("social", "rated", false)):
+		return false
+	if bool(Sfx.get_save("social", "rate_never", false)):
+		return false
+	var now: int = int(Time.get_unix_time_from_system())
+	var next_allowed: int = int(Sfx.get_save("social", "rate_next_ts", 0))
+	return now >= next_allowed
+
+
+func should_prompt_rate(completed_level: int) -> bool:
+	if bool(Sfx.get_save("social", "rated", false)) or bool(Sfx.get_save("social", "rate_never", false)):
 		return false
 	var last_prompt_lvl: int = int(Sfx.get_save("social", "rate_prompt_lvl", 0))
 	return (completed_level == 3 or completed_level == 8 or completed_level == 15) and last_prompt_lvl < completed_level
@@ -132,6 +145,17 @@ func should_prompt_rate(completed_level: int) -> bool:
 
 func mark_rate_prompted(completed_level: int) -> void:
 	Sfx.set_save("social", "rate_prompt_lvl", completed_level)
+
+
+func defer_rate_prompt() -> void:
+	var next_ts: int = int(Time.get_unix_time_from_system()) + RATE_COOLDOWN_SECONDS
+	Sfx.set_save("social", "rate_next_ts", next_ts)
+	Firebase.log_event("rate_us_later", {})
+
+
+func dismiss_rate_forever() -> void:
+	Sfx.set_save("social", "rate_never", true)
+	Firebase.log_event("rate_us_never", {})
 
 
 func open_store_rating() -> void:

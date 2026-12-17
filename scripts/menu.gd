@@ -1,5 +1,7 @@
 extends Control
 
+static var _rate_checked_session: bool = false
+
 var logo: TextureRect
 var play_label: Label
 var level_btn: Button
@@ -215,6 +217,16 @@ func _ready() -> void:
 	refresh_texts()
 	Sfx.play("chime", 0.1)
 	Ads.show_banner()
+	if not _rate_checked_session and Social.should_prompt_rate_on_launch():
+		_rate_checked_session = true
+		get_tree().create_timer(1.6).timeout.connect(func():
+			if not is_inside_tree():
+				return
+			for ch in get_children():
+				if ch.has_meta("box"):
+					return
+			if Social.should_prompt_rate_on_launch():
+				UiKit.open_rate_us(self))
 
 
 func _dot_style() -> StyleBoxFlat:
