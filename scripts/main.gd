@@ -81,11 +81,6 @@ func _ready() -> void :
 	start_level(level_index)
 
 
-func _process(delta: float) -> void :
-	if win_layer and win_layer.visible and sunburst:
-		sunburst.rotation += delta * 0.35
-
-
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _close_top_popup():
