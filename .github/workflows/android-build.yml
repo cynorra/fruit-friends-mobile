@@ -81,8 +81,40 @@ jobs:
           mkdir -p build
           Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64 --headless --export-debug "Android" build/fruit-friends-debug.apk
 
-      - name: Upload APK artifact
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: fruit-friends-debug-apk
           path: build/fruit-friends-debug.apk
+
+      - name: Export Signed Release AAB
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release.keystore
+          python3 - <<'PYEOF'
+          import os
+          p = "export_presets.cfg"
+          txt = open(p, "r", encoding="utf-8").read()
+          addon = (
+              f'keystore/release="/tmp/release.keystore"\n'
+              f'keystore/release_user="{os.environ["ANDROID_KEYSTORE_ALIAS"]}"\n'
+              f'keystore/release_password="{os.environ["ANDROID_KEYSTORE_PASS"]}"\n'
+          )
+          if not txt.endswith("\n"):
+              txt += "\n"
+          txt += addon
+          open(p, "w", encoding="utf-8").write(txt)
+          PYEOF
+          Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64 --headless --export-release "Android AAB" build/fruit-friends-release.aab
+          jarsigner -verify -certs build/fruit-friends-release.aab | tail -n 5
+
+      - name: Upload Signed Release AAB artifact
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fruit-friends-release-aab
+          path: build/fruit-friends-release.aab
