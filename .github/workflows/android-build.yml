@@ -88,12 +88,15 @@ jobs:
           path: build/fruit-friends-debug.apk
 
       - name: Export Signed Release AAB
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret set; skipping Release AAB export."
+            exit 0
+          fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release.keystore
           python3 - <<'PYEOF'
           import os
@@ -113,8 +116,8 @@ jobs:
           jarsigner -verify -certs build/fruit-friends-release.aab | tail -n 5
 
       - name: Upload Signed Release AAB artifact
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: fruit-friends-release-aab
           path: build/fruit-friends-release.aab
+          if-no-files-found: ignore
